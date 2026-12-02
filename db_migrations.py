@@ -723,36 +723,51 @@ def run_migrations(get_db_connection, base_dir):
         if "name" in stu_cols and "student_name" in stu_cols:
             cursor.execute("UPDATE students SET student_name = name WHERE (student_name IS NULL OR student_name = '') AND name IS NOT NULL")
 
-        # 5. Idempotently backfill missing 3-month and 6-month reminders in batch
+        # 5. Fast check for missing reminders or empty admin table (1 round-trip when already initialized)
         cursor.execute(
             """
-            SELECT s.student_id, s.student_name, s.assigned_teacher_id,
-                   COALESCE((SELECT MAX(a.assessment_date) FROM assessments a WHERE a.student_id = s.student_id AND a.is_draft = 0), s.assessment_date) AS last_date
-            FROM students s
-            WHERE s.is_deleted = 0 AND s.student_name IS NOT NULL
+            SELECT (SELECT COUNT(*) FROM admin),
+                   EXISTS(
+                       SELECT 1 FROM students s
+                       WHERE s.is_deleted = 0
+                         AND s.student_name IS NOT NULL
+                         AND NOT EXISTS (SELECT 1 FROM assessment_reminders ar WHERE ar.student_id = s.student_id)
+                   )
             """
         )
-        rem_rows = []
-        for sid, sname, tid, last_dt in cursor.fetchall():
-            if not last_dt:
-                continue
-            for months, rtype in ((3, "3-Month"), (6, "6-Month")):
-                due = _add_months(last_dt, months)
-                msg = f"{sname} is due for a {months}-month progress assessment."
-                rem_rows.append((sid, tid, rtype, last_dt, due, msg))
-        if rem_rows:
-            cursor.executemany(
+        admin_cnt, needs_rem_backfill = cursor.fetchone()
+
+        if needs_rem_backfill:
+            cursor.execute(
                 """
-                INSERT IGNORE INTO assessment_reminders
-                    (student_id, teacher_id, reminder_type, base_assessment_date, due_date, status, message)
-                VALUES (%s, %s, %s, %s, %s, 'pending', %s)
-                """,
-                rem_rows,
+                SELECT s.student_id, s.student_name, s.assigned_teacher_id,
+                       COALESCE((SELECT MAX(a.assessment_date) FROM assessments a WHERE a.student_id = s.student_id AND a.is_draft = 0), s.assessment_date) AS last_date
+                FROM students s
+                WHERE s.is_deleted = 0
+                  AND s.student_name IS NOT NULL
+                  AND NOT EXISTS (SELECT 1 FROM assessment_reminders ar WHERE ar.student_id = s.student_id)
+                """
             )
+            rem_rows = []
+            for sid, sname, tid, last_dt in cursor.fetchall():
+                if not last_dt:
+                    continue
+                for months, rtype in ((3, "3-Month"), (6, "6-Month")):
+                    due = _add_months(last_dt, months)
+                    msg = f"{sname} is due for a {months}-month progress assessment."
+                    rem_rows.append((sid, tid, rtype, last_dt, due, msg))
+            if rem_rows:
+                cursor.executemany(
+                    """
+                    INSERT IGNORE INTO assessment_reminders
+                        (student_id, teacher_id, reminder_type, base_assessment_date, due_date, status, message)
+                    VALUES (%s, %s, %s, %s, %s, 'pending', %s)
+                    """,
+                    rem_rows,
+                )
 
         # 6. Seed initial Admin account only if admin table is completely empty
-        cursor.execute("SELECT COUNT(*) FROM admin")
-        if cursor.fetchone()[0] == 0:
+        if admin_cnt == 0:
             admin_email = os.getenv("VIKASAM_DEFAULT_ADMIN_EMAIL", "admin@vikasam.org")
             admin_pass = os.getenv("VIKASAM_DEFAULT_ADMIN_PASSWORD", "Vikasam@2026")
             cursor.execute(

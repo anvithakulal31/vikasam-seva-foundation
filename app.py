@@ -7,6 +7,8 @@ import json
 import os
 from pathlib import Path
 import re
+import threading
+import time
 from urllib.parse import parse_qs, unquote, urlparse
 import uuid
 
@@ -14,6 +16,7 @@ from flask import Flask, Response, g, jsonify, render_template, request, send_fr
 from flask_cors import CORS
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 import mysql.connector
+from mysql.connector import pooling
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
@@ -55,7 +58,7 @@ app = Flask(
     static_folder=str(STATIC_DIR),
 )
 app.secret_key = os.getenv("VIKASAM_SECRET_KEY", "vikasam-seva-foundation-secret-key-2026")
-app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 86400 if IS_VERCEL else 0
 CORS(app, supports_credentials=True)
 
 TOKEN_SERIALIZER = URLSafeTimedSerializer(app.secret_key, salt="vsf-session-token")
@@ -63,6 +66,11 @@ ALLOWED_IMAGE_EXT = {"png", "jpg", "jpeg", "webp"}
 ALLOWED_DOC_EXT = {"pdf", "png", "jpg", "jpeg", "doc", "docx"}
 
 _MIGRATIONS_DONE = False
+_POOLS = {}
+_POOL_LOCK = threading.Lock()
+_CONN_LAST_OK = {}
+_USER_CACHE = {}
+_USER_CACHE_TTL = 30.0
 
 
 def _is_db_configured():
@@ -86,6 +94,7 @@ def _build_db_kwargs():
             "password": unquote(parsed.password or ""),
             "database": (parsed.path or "/vikasam_db").lstrip("/") or "vikasam_db",
             "connection_timeout": 10,
+            "autocommit": True,
         }
         if ssl_mode in ("false", "0", "disabled", "disable"):
             kwargs["ssl_disabled"] = True
@@ -106,6 +115,7 @@ def _build_db_kwargs():
         "password": os.getenv("VIKASAM_DB_PASSWORD") or os.getenv("DB_PASSWORD") or os.getenv("MYSQL_PASSWORD") or "",
         "database": os.getenv("VIKASAM_DB_NAME") or os.getenv("DB_NAME") or os.getenv("MYSQL_DATABASE") or "vikasam_db",
         "connection_timeout": 10,
+        "autocommit": True,
     }
     ssl_flag = (os.getenv("VIKASAM_DB_SSL") or "").strip().lower()
     if ssl_flag in ("false", "0", "disabled", "disable"):
@@ -113,28 +123,75 @@ def _build_db_kwargs():
     return kwargs
 
 
+def _get_or_create_pool(kwargs):
+    key = (
+        kwargs.get("host"),
+        kwargs.get("port"),
+        kwargs.get("user"),
+        kwargs.get("password"),
+        kwargs.get("database"),
+        kwargs.get("ssl_disabled", False),
+    )
+    with _POOL_LOCK:
+        pool = _POOLS.get(key)
+        if pool is not None:
+            return pool
+        pool_name = f"vsf_{len(_POOLS)}"
+        try:
+            pool = pooling.MySQLConnectionPool(
+                pool_name=pool_name,
+                pool_size=2,
+                pool_reset_session=False,
+                **kwargs,
+            )
+        except mysql.connector.Error as err:
+            if err.errno == 1049 and kwargs.get("database"):
+                db_name = str(kwargs["database"])
+                if not re.fullmatch(r"[A-Za-z0-9_]+", db_name):
+                    raise
+                no_db_kwargs = {k: v for k, v in kwargs.items() if k != "database"}
+                tmp_conn = mysql.connector.connect(**no_db_kwargs)
+                tmp_cur = tmp_conn.cursor()
+                try:
+                    tmp_cur.execute(
+                        f"CREATE DATABASE IF NOT EXISTS `{db_name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+                    )
+                    tmp_conn.commit()
+                finally:
+                    tmp_cur.close()
+                    tmp_conn.close()
+                pool = pooling.MySQLConnectionPool(
+                    pool_name=pool_name,
+                    pool_size=2,
+                    pool_reset_session=False,
+                    **kwargs,
+                )
+            else:
+                raise
+        _POOLS[key] = pool
+        return pool
+
+
 def _raw_db_connection():
     kwargs = _build_db_kwargs()
+    pool = _get_or_create_pool(kwargs)
     try:
+        conn = pool.get_connection()
+    except pooling.PoolError:
         return mysql.connector.connect(**kwargs)
-    except mysql.connector.Error as err:
-        if err.errno == 1049 and kwargs.get("database"):
-            db_name = str(kwargs["database"])
-            if not re.fullmatch(r"[A-Za-z0-9_]+", db_name):
-                raise
-            no_db_kwargs = {k: v for k, v in kwargs.items() if k != "database"}
-            tmp_conn = mysql.connector.connect(**no_db_kwargs)
-            tmp_cur = tmp_conn.cursor()
+    inner_id = id(getattr(conn, "_cnx", conn))
+    now = time.monotonic()
+    if now - _CONN_LAST_OK.get(inner_id, 0.0) > 20.0:
+        try:
+            conn.ping(reconnect=True, attempts=1, delay=0)
+        except mysql.connector.Error:
             try:
-                tmp_cur.execute(
-                    f"CREATE DATABASE IF NOT EXISTS `{db_name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
-                )
-                tmp_conn.commit()
-            finally:
-                tmp_cur.close()
-                tmp_conn.close()
+                conn.close()
+            except Exception:
+                pass
             return mysql.connector.connect(**kwargs)
-        raise
+    _CONN_LAST_OK[inner_id] = now
+    return conn
 
 
 def _ensure_db_initialized():
@@ -250,6 +307,11 @@ def _decode_token(token, max_age=60 * 60 * 24 * 30):
 
 
 def _lookup_user(role, user_id):
+    cache_key = (role, user_id)
+    now = time.monotonic()
+    cached = _USER_CACHE.get(cache_key)
+    if cached and (now - cached[0]) < _USER_CACHE_TTL:
+        return dict(cached[1])
     db = get_db_connection()
     cursor = db.cursor(dictionary=True)
     try:
@@ -263,9 +325,12 @@ def _lookup_user(role, user_id):
             return None
         row = cursor.fetchone()
         if not row or not row.get("is_active", 1):
+            _USER_CACHE.pop(cache_key, None)
             return None
         row["role"] = role
-        return _ser_row(row)
+        out = _ser_row(row)
+        _USER_CACHE[cache_key] = (now, out)
+        return dict(out)
     finally:
         cursor.close()
         db.close()
@@ -832,6 +897,7 @@ def auth_reset_password():
             cursor.execute(f"UPDATE {tbl} SET password = %s WHERE LOWER(email) = %s OR LOWER(username) = %s", (hashed, identifier, identifier))
             if cursor.rowcount > 0:
                 db.commit()
+                _USER_CACHE.clear()
                 return jsonify({"status": "success", "message": "Password updated successfully."})
         return jsonify({"status": "error", "message": "No matching account found."}), 404
     finally:
@@ -891,44 +957,19 @@ def api_dashboard():
             scope_sql += " AND EXISTS (SELECT 1 FROM parent_student_links psl WHERE psl.student_id = s.student_id AND psl.parent_id = %s)"
             scope_params.append(user["id"])
 
-        cursor.execute(f"SELECT COUNT(*) AS total FROM students s WHERE {scope_sql}", tuple(scope_params))
-        total_students = cursor.fetchone()["total"]
-
-        cursor.execute("SELECT COUNT(*) AS total FROM teachers WHERE is_active = 1")
-        total_teachers = cursor.fetchone()["total"]
-
-        cursor.execute("SELECT COUNT(*) AS total FROM parents WHERE is_active = 1")
-        total_parents = cursor.fetchone()["total"]
+        cursor.execute(
+            """
+            SELECT (SELECT COUNT(*) FROM teachers WHERE is_active = 1) AS total_teachers,
+                   (SELECT COUNT(*) FROM parents WHERE is_active = 1) AS total_parents
+            """
+        )
+        counts_row = cursor.fetchone() or {}
+        total_teachers = counts_row.get("total_teachers", 0)
+        total_parents = counts_row.get("total_parents", 0)
 
         assess_where = f"a.is_draft = 0 AND {scope_sql}"
         if role == "parent":
             assess_where += " AND a.shared_with_parent = 1"
-
-        cursor.execute(
-            f"""
-            SELECT COUNT(*) AS total
-            FROM assessments a
-            JOIN students s ON s.student_id = a.student_id
-            WHERE {assess_where}
-            """,
-            tuple(scope_params),
-        )
-        total_assessments = cursor.fetchone()["total"]
-
-        # Monthly assessment counts
-        cursor.execute(
-            f"""
-            SELECT DATE_FORMAT(a.assessment_date, '%Y-%m') AS ym, COUNT(*) AS cnt
-            FROM assessments a
-            JOIN students s ON s.student_id = a.student_id
-            WHERE {assess_where}
-            GROUP BY ym
-            ORDER BY ym ASC
-            LIMIT 12
-            """,
-            tuple(scope_params),
-        )
-        monthly_assessments = cursor.fetchall()
 
         # Reminders (due/overdue & upcoming)
         rem_where = f"r.status = 'pending' AND {scope_sql}"
@@ -958,10 +999,11 @@ def api_dashboard():
             tuple(scope_params),
         )
         scoped_students = [_ser_row(r) for r in cursor.fetchall()]
+        total_students = len(scoped_students)
 
         cursor.execute(
             f"""
-            SELECT a.*
+            SELECT a.*, s.student_name
             FROM assessments a
             JOIN students s ON s.student_id = a.student_id
             WHERE {assess_where}
@@ -970,9 +1012,16 @@ def api_dashboard():
             tuple(scope_params),
         )
         all_assess = [_ser_row(r) for r in cursor.fetchall()]
+        total_assessments = len(all_assess)
+
+        monthly_map = {}
         by_sid = {}
         for a in all_assess:
+            ym = (a.get("assessment_date") or "")[:7]
+            if ym:
+                monthly_map[ym] = monthly_map.get(ym, 0) + 1
             by_sid.setdefault(a["student_id"], []).append(a)
+        monthly_assessments = [{"ym": ym, "cnt": monthly_map[ym]} for ym in sorted(monthly_map.keys())[-12:]]
 
         improved = 0
         stable = 0
@@ -999,19 +1048,19 @@ def api_dashboard():
         # Recently added students
         recent_students = sorted(scoped_students, key=lambda x: x["student_id"], reverse=True)[:5]
 
-        # Recent activities (latest assessments & shares)
-        cursor.execute(
-            f"""
-            SELECT a.assessment_id, a.student_id, s.student_name, a.assessment_date, a.overall_score, a.assessment_period, a.created_at
-            FROM assessments a
-            JOIN students s ON s.student_id = a.student_id
-            WHERE {assess_where}
-            ORDER BY a.created_at DESC
-            LIMIT 6
-            """,
-            tuple(scope_params),
-        )
-        recent_activities = [_ser_row(r) for r in cursor.fetchall()]
+        # Recent activities (latest assessments derived without extra DB round-trip)
+        recent_activities = [
+            {
+                "assessment_id": a["assessment_id"],
+                "student_id": a["student_id"],
+                "student_name": a.get("student_name"),
+                "assessment_date": a.get("assessment_date"),
+                "overall_score": a.get("overall_score"),
+                "assessment_period": a.get("assessment_period"),
+                "created_at": a.get("created_at"),
+            }
+            for a in sorted(all_assess, key=lambda x: (x.get("created_at") or "", x.get("assessment_id") or 0), reverse=True)[:6]
+        ]
 
         return jsonify({
             "status": "success",
@@ -2488,6 +2537,7 @@ def admin_toggle_teacher(teacher_id):
     try:
         cursor.execute("UPDATE teachers SET is_active = NOT is_active WHERE teacher_id = %s", (teacher_id,))
         db.commit()
+        _USER_CACHE.pop(("teacher", teacher_id), None)
         return jsonify({"status": "success"})
     finally:
         cursor.close()

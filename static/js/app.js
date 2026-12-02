@@ -3,6 +3,9 @@
 
   const TOKEN_KEY = "vsf_token";
   const USER_KEY = "vsf_user";
+  const AUTH_TS_KEY = "vsf_auth_ts";
+  const REM_DUE_KEY = "vsf_rem_due";
+  const REM_TS_KEY = "vsf_rem_ts";
 
   function getToken() {
     return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || "";
@@ -22,6 +25,7 @@
     const store = remember ? localStorage : sessionStorage;
     store.setItem(TOKEN_KEY, token);
     store.setItem(USER_KEY, JSON.stringify(user));
+    sessionStorage.setItem(AUTH_TS_KEY, String(Date.now()));
   }
 
   function clearAuth() {
@@ -29,6 +33,9 @@
     localStorage.removeItem(USER_KEY);
     sessionStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(USER_KEY);
+    sessionStorage.removeItem(AUTH_TS_KEY);
+    sessionStorage.removeItem(REM_DUE_KEY);
+    sessionStorage.removeItem(REM_TS_KEY);
   }
 
   async function apiFetch(url, options) {
@@ -58,6 +65,34 @@
       window.location.href = "/";
       return null;
     }
+    const cachedUser = getUser();
+    const lastTs = Number(sessionStorage.getItem(AUTH_TS_KEY) || 0);
+    if (cachedUser) {
+      if (allowedRoles && allowedRoles.length && allowedRoles.indexOf(cachedUser.role) === -1) {
+        window.location.href = "/dashboard";
+        return null;
+      }
+      // Refresh session metadata in background without blocking page render or primary data fetch
+      if (Date.now() - lastTs > 120000) {
+        apiFetch("/api/auth/me", { skipAuthRedirect: true })
+          .then(function (r) {
+            if (r.status === 401) {
+              clearAuth();
+              window.location.href = "/";
+              return null;
+            }
+            return r.ok ? r.json() : null;
+          })
+          .then(function (data) {
+            if (data && data.user) {
+              saveAuth(token, data.user, Boolean(localStorage.getItem(TOKEN_KEY)));
+            }
+          })
+          .catch(function () {});
+      }
+      return cachedUser;
+    }
+
     try {
       const res = await apiFetch("/api/auth/me", { skipAuthRedirect: true });
       if (!res.ok) {
@@ -150,17 +185,33 @@
       navEl.appendChild(a);
     });
 
-    // Update due reminders count badge
-    apiFetch("/api/reminders/summary", { skipAuthRedirect: true })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (data) {
-        const badge = document.getElementById("navReminderBadge");
-        if (badge && data && data.due_count > 0) {
-          badge.textContent = data.due_count;
-          badge.style.display = "inline-block";
-        }
-      })
-      .catch(function () {});
+    // Render cached due reminders badge immediately, refresh only if stale (>45s)
+    const badgeEl = document.getElementById("navReminderBadge");
+    const cachedDue = Number(sessionStorage.getItem(REM_DUE_KEY) || 0);
+    const remTs = Number(sessionStorage.getItem(REM_TS_KEY) || 0);
+    if (badgeEl && cachedDue > 0) {
+      badgeEl.textContent = cachedDue;
+      badgeEl.style.display = "inline-block";
+    }
+    if (Date.now() - remTs > 45000 || activePath === "/notifications") {
+      apiFetch("/api/reminders/summary", { skipAuthRedirect: true })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data) return;
+          sessionStorage.setItem(REM_DUE_KEY, String(data.due_count || 0));
+          sessionStorage.setItem(REM_TS_KEY, String(Date.now()));
+          const badge = document.getElementById("navReminderBadge");
+          if (badge) {
+            if (data.due_count > 0) {
+              badge.textContent = data.due_count;
+              badge.style.display = "inline-block";
+            } else {
+              badge.style.display = "none";
+            }
+          }
+        })
+        .catch(function () {});
+    }
   }
 
   function wireShellControls() {
