@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}3. Speech &amp; Language Diagnostic Report{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2 class="page-title">3. Speech and Language Diagnostic Report</h2>
+    <p class="page-subtitle">OPME, sensory &amp; environmental factors, pre-linguistic profile, pragmatic skills matrix, REELS, M-CHAT, and provisional diagnosis.</p>
+  </div>
+</div>
+
+<div id="diagAlert" class="alert" role="status"></div>
+<div id="diagStepTabs"></div>
+
+<section class="card mb-4">
+  <div class="form-grid">
+    <div class="field">
+      <label for="diagStudentSelect">Select Student</label>
+      <select id="diagStudentSelect"></select>
+    </div>
+    <div class="field" style="display:flex;align-items:flex-end">
+      <a href="#" id="viewProfileLink" class="btn btn-outline btn-sm">View Full Student Profile</a>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <form id="speechForm">
+    <div id="speechFieldsMount"></div>
+
+    <div class="btn-row between mt-4">
+      <a href="#" id="prevBtn" class="btn btn-outline btn-sm">Previous</a>
+      <div class="btn-row">
+        <label class="check-row" style="margin-right:8px"><input type="checkbox" id="spShare"><span>Share with parent</span></label>
+        <button type="button" class="btn btn-secondary btn-sm" id="draftBtn">Save as Draft</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save &amp; Next</button>
+      </div>
+    </div>
+  </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/diagnostic_forms.js"></script>
+<script>
+(function () {
+  "use strict";
+  let activeSid = "";
+  const form = document.getElementById("speechForm");
+  document.getElementById("speechFieldsMount").innerHTML = VSFDiagnostic.buildSpeechHtml();
+  VSFDiagnostic.wireOtherSelects(form);
+
+  async function save(isDraft) {
+    if (!activeSid) return;
+    const payload = VSFDiagnostic.collectForm(form);
+    payload.shared_with_parent = document.getElementById("spShare").checked;
+    payload.is_draft = isDraft;
+    const res = await VSFApp.apiFetch("/api/students/" + activeSid + "/therapy/speech", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+    const d = await res.json();
+    if (!res.ok) return VSFApp.showAlert("diagAlert", d.message || "Error saving speech report.", "error");
+    if (isDraft) {
+      VSFApp.showAlert("diagAlert", "Speech & Language report saved as draft.", "success");
+    } else {
+      window.location.href = "/occupational-therapy-report?student_id=" + activeSid;
+    }
+  }
+
+  form.addEventListener("submit", function (e) { e.preventDefault(); save(false); });
+  document.getElementById("draftBtn").addEventListener("click", function () { save(true); });
+
+  (async function init() {
+    VSFApp.wireShellControls();
+    const user = await VSFApp.requireAuth(["admin", "teacher"]);
+    if (!user) return;
+    VSFApp.buildShell("/case-history", user);
+    await VSFDiagnostic.initStudentPicker("diagStudentSelect", 3, function (sid, bundle) {
+      activeSid = sid;
+      document.getElementById("viewProfileLink").href = "/students/" + sid;
+      document.getElementById("prevBtn").href = "/developmental-history?student_id=" + sid;
+      form.reset();
+      const sp = bundle.speech_language || {};
+      VSFDiagnostic.fillForm(form, Object.assign({}, sp.payload || {}, {
+        communicationSkills: sp.communication_skills || (sp.payload && sp.payload.communicationSkills) || "",
+        speechDevelopment: sp.speech_development || "",
+        languageComprehension: sp.language_comprehension || sp.receptive_age || "",
+        expressiveLanguage: sp.expressive_language || sp.expressive_age || "",
+        vocabulary: sp.vocabulary || "",
+        progressScore: sp.progress_score ?? "",
+        therapistObservations: sp.therapist_observations || "",
+        recommendations: sp.recommendations || "",
+        provisionalDiagnosis: sp.provisional_diagnosis || (sp.payload && sp.payload.provisionalDiagnosis) || ""
+      }));
+      document.getElementById("spShare").checked = Boolean(sp.shared_with_parent);
+    });
+  })();
+})();
+</script>
+{% endblock %}

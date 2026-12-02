@@ -1,0 +1,513 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="stylesheet" href="style.css">
+
+    <title>Vikasam Seva Foundation - Developmental History</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, "Noto Sans Kannada", sans-serif;
+            background: linear-gradient(135deg, #edf3fb, #f9fbfe);
+            color: #182538;
+            min-height: 100vh;
+        }
+
+        .topbar {
+            height: 7px;
+            background: linear-gradient(90deg, #16345c, #2459a6, #d7a64a);
+        }
+
+        .container {
+            width: min(1000px, calc(100% - 30px));
+            margin: 35px auto;
+        }
+
+        .brand {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        .logo {
+            width: 55px;
+            height: 55px;
+            display: grid;
+            place-items: center;
+            margin: auto auto 10px;
+            background: #16345c;
+            color: white;
+            border-radius: 15px;
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        .brand h1 {
+            margin: 0;
+            color: #16345c;
+            font-size: clamp(23px, 4vw, 32px);
+        }
+
+        .brand p {
+            color: #65748a;
+            font-size: 14px;
+        }
+
+        .card {
+            background: white;
+            border: 1px solid #e2e9f2;
+            border-radius: 18px;
+            padding: clamp(20px, 4vw, 35px);
+            box-shadow: 0 15px 45px #16345c12;
+        }
+
+        h2 {
+            color: #16345c;
+            margin: 0 0 8px;
+        }
+
+        h3 {
+            color: #2459a6;
+            margin-bottom: 15px;
+        }
+
+        .subtitle {
+            color: #65748a;
+            font-size: 14px;
+            line-height: 1.6;
+            margin-bottom: 24px;
+        }
+
+        .field {
+            margin-bottom: 17px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 7px;
+            font-size: 13px;
+            font-weight: bold;
+            color: #34445b;
+        }
+
+        input {
+            width: 100%;
+            height: 45px;
+            padding: 10px 12px;
+            border: 1px solid #cfd9e7;
+            border-radius: 9px;
+            background: white;
+            color: #182538;
+            font: inherit;
+        }
+
+        input:focus {
+            outline: 2px solid #2459a633;
+            border-color: #2459a6;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+        }
+
+        th, td {
+            padding: 13px;
+            border: 1px solid #dce4ef;
+            text-align: left;
+        }
+
+        th {
+            background: #edf3fb;
+            color: #16345c;
+            font-size: 14px;
+        }
+
+        td {
+            font-size: 14px;
+        }
+
+        hr {
+            border: none;
+            border-top: 1px solid #dce4ef;
+            margin: 25px 0;
+        }
+
+        .btn {
+            min-height: 44px;
+            padding: 11px 18px;
+            border: none;
+            border-radius: 9px;
+            font: inherit;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .primary {
+            background: #2459a6;
+            color: white;
+        }
+
+        .secondary {
+            background: #edf2f8;
+            color: #16345c;
+        }
+
+        .actions {
+            display: flex;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+            gap: 10px;
+            border-top: 1px solid #dce4ef;
+            padding-top: 20px;
+            margin-top: 20px;
+        }
+
+        .message {
+            margin-top: 15px;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            display: none;
+        }
+
+        .success {
+            display: block;
+            color: #18794e;
+            background: #ecfdf3;
+        }
+
+        .error {
+            display: block;
+            color: #a32118;
+            background: #fff0ef;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        footer {
+            text-align: center;
+            color: #8491a4;
+            font-size: 12px;
+            margin: 22px 0;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                margin: 22px auto;
+            }
+
+            .actions {
+                justify-content: stretch;
+            }
+
+            .actions .btn {
+                flex: 1;
+            }
+
+            th, td {
+                padding: 9px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="topbar"></div>
+
+<div class="container">
+
+    <header class="brand">
+        <div class="logo">V</div>
+        <h1>Vikasam Seva Foundation</h1>
+        <p>Care • Support • Development</p>
+    </header>
+
+    <section class="card">
+
+        <h2>2. DEVELOPMENTAL HISTORY</h2>
+
+        <p class="subtitle">
+            Enter the developmental milestones and details of the child.
+        </p>
+
+        <form id="developmentalForm">
+
+            <!-- Student Information -->
+            <section>
+                <h3>Student Information</h3>
+
+                <div class="field">
+                    <label for="studentId">Student ID</label>
+                    <input
+                        type="number"
+                        id="studentId"
+                        name="studentId"
+                        placeholder="Enter Student ID"
+                        min="1"
+                        required
+                    >
+                </div>
+            </section>
+
+            <hr>
+
+            <!-- Motor Milestones -->
+            <section>
+
+                <h3>1. Motor Milestones</h3>
+
+                <table>
+                    <tr>
+                        <th>Milestone</th>
+                        <th>Age</th>
+                    </tr>
+
+                    <tr>
+                        <td>
+                            <label for="headControl">Head Control</label>
+                        </td>
+                        <td>
+                            <input type="text"
+                                   id="headControl"
+                                   name="headControl"
+                                   placeholder="Enter age">
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td>
+                            <label for="turningOver">Turning Over</label>
+                        </td>
+                        <td>
+                            <input type="text"
+                                   id="turningOver"
+                                   name="turningOver"
+                                   placeholder="Enter age">
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td>
+                            <label for="sitting">Sitting</label>
+                        </td>
+                        <td>
+                            <input type="text"
+                                   id="sitting"
+                                   name="sitting"
+                                   placeholder="Enter age">
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td>
+                            <label for="walking">Walking</label>
+                        </td>
+                        <td>
+                            <input type="text"
+                                   id="walking"
+                                   name="walking"
+                                   placeholder="Enter age">
+                        </td>
+                    </tr>
+                </table>
+
+            </section>
+
+            <hr>
+
+            <!-- Speech and Language Milestones -->
+            <section>
+
+                <h3>2. Speech and Language Milestones</h3>
+
+                <table>
+                    <tr>
+                        <th>Milestone</th>
+                        <th>Age / Status</th>
+                    </tr>
+
+                    <tr>
+                        <td>
+                            <label for="babbling">Babbling</label>
+                        </td>
+                        <td>
+                            <input type="text"
+                                   id="babbling"
+                                   name="babbling"
+                                   placeholder="Enter age">
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td>
+                            <label for="firstWord">First Word</label>
+                        </td>
+                        <td>
+                            <input type="text"
+                                   id="firstWord"
+                                   name="firstWord"
+                                   placeholder="Enter age">
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td>
+                            <label for="phrases">Phrases</label>
+                        </td>
+                        <td>
+                            <input type="text"
+                                   id="phrases"
+                                   name="phrases"
+                                   placeholder="Enter status">
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td>
+                            <label for="firstSentence">First Sentence</label>
+                        </td>
+                        <td>
+                            <input type="text"
+                                   id="firstSentence"
+                                   name="firstSentence"
+                                   placeholder="Enter status">
+                        </td>
+                    </tr>
+                </table>
+
+            </section>
+
+            <div id="message" class="message" role="status"></div>
+
+            <div class="actions">
+
+                <button type="button"
+                        class="btn secondary"
+                        onclick="window.location.href='case-history.html'">
+                    Previous
+                </button>
+
+                <button type="submit"
+                        class="btn primary"
+                        id="saveButton">
+                    Save & Next
+                </button>
+
+            </div>
+
+        </form>
+
+    </section>
+
+    <footer>
+        Vikasam Seva Foundation · Student Information System
+    </footer>
+
+</div>
+
+<script>
+
+document.getElementById("developmentalForm")
+    .addEventListener("submit", saveDevelopmentalHistory);
+
+async function saveDevelopmentalHistory(event) {
+
+    event.preventDefault();
+
+    const message = document.getElementById("message");
+    const saveButton = document.getElementById("saveButton");
+
+    const data = {
+
+        student_id: document.getElementById("studentId").value,
+
+        headControl: document.getElementById("headControl").value,
+
+        turningOver: document.getElementById("turningOver").value,
+
+        sitting: document.getElementById("sitting").value,
+
+        walking: document.getElementById("walking").value,
+
+        babbling: document.getElementById("babbling").value,
+
+        firstWord: document.getElementById("firstWord").value,
+
+        phrases: document.getElementById("phrases").value,
+
+        firstSentence: document.getElementById("firstSentence").value
+
+    };
+
+    saveButton.disabled = true;
+    saveButton.textContent = "Saving...";
+
+    message.className = "message";
+    message.textContent = "";
+
+    try {
+
+        const response = await fetch(
+            "http://127.0.0.1:5000/save-developmental-history",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify(data)
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || result.status !== "success") {
+            throw new Error(
+                result.message || "Unable to save developmental history"
+            );
+        }
+
+        message.className = "message success";
+        message.textContent =
+            "Developmental history saved successfully!";
+
+        saveButton.textContent = "Saved Successfully";
+
+        setTimeout(function() {
+            window.location.href = "speech-language-report.html";
+        }, 1200);
+
+    }
+
+    catch (error) {
+
+        message.className = "message error";
+        message.textContent = "Error: " + error.message;
+
+        saveButton.disabled = false;
+        saveButton.textContent = "Save & Next";
+
+    }
+
+}
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}Assessment Reminders{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2 class="page-title">Assessment Reminders &amp; Notifications</h2>
+    <p class="page-subtitle">Automatic 3-month, 6-month, and custom follow-up reminders derived from MySQL assessment dates.</p>
+  </div>
+</div>
+
+<div id="remAlert" class="alert" role="status"></div>
+
+<section class="card mb-4" id="scheduleCard" style="display:none">
+  <div class="card-header">
+    <h3 class="card-title">Schedule or Update Next Assessment Date</h3>
+  </div>
+  <form id="scheduleForm" class="form-grid-3">
+    <div class="field">
+      <label for="remStudent">Student</label>
+      <select id="remStudent" required></select>
+    </div>
+    <div class="field">
+      <label for="remDate">Next Assessment Date</label>
+      <input type="date" id="remDate" required>
+    </div>
+    <div class="field">
+      <label for="remType">Reminder Type</label>
+      <select id="remType">
+        <option value="Scheduled">Custom Follow-Up</option>
+        <option value="3-Month">3-Month Review</option>
+        <option value="6-Month">6-Month Review</option>
+      </select>
+    </div>
+    <div class="field col-span-full">
+      <label for="remMsg">Reminder Note (Optional)</label>
+      <input type="text" id="remMsg" placeholder="Leave blank for automatic message">
+    </div>
+    <div class="col-span-full btn-row end">
+      <button type="submit" class="btn btn-primary btn-sm">Save Reminder</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <h3 class="card-title">All Reminders</h3>
+    <select id="remFilter" style="width:auto;height:34px">
+      <option value="all">All</option>
+      <option value="overdue">Overdue / Due</option>
+      <option value="pending">Pending</option>
+      <option value="completed">Completed</option>
+    </select>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Student</th>
+          <th>Type</th>
+          <th>Last Assessment</th>
+          <th>Due Date</th>
+          <th>Notification</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="remTbody">
+        <tr><td colspan="7">Loading reminders...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  "use strict";
+  let allReminders = [];
+  let userRole = "";
+
+  function renderTable() {
+    const f = document.getElementById("remFilter").value;
+    const rows = allReminders.filter(function (r) {
+      if (f === "overdue") return r.is_overdue;
+      if (f === "pending") return r.status === "pending";
+      if (f === "completed") return r.status === "completed";
+      return true;
+    });
+
+    const tb = document.getElementById("remTbody");
+    if (!rows.length) {
+      tb.innerHTML = '<tr><td colspan="7">No reminders match this filter.</td></tr>';
+      return;
+    }
+
+    tb.innerHTML = rows.map(function (r) {
+      const badge = r.status === "completed"
+        ? '<span class="badge badge-success">Completed</span>'
+        : r.is_overdue
+          ? '<span class="badge badge-danger">Overdue / Due</span>'
+          : '<span class="badge badge-info">Upcoming</span>';
+
+      const actionBtn = (userRole !== "parent" && r.status === "pending")
+        ? '<button type="button" class="btn btn-outline btn-xs" data-complete="' + r.reminder_id + '">Mark Completed</button>'
+        : '<a href="/students/' + r.student_id + '" class="btn btn-outline btn-xs">Open Profile</a>';
+
+      return '<tr>' +
+        '<td><a href="/students/' + r.student_id + '"><strong>' + VSFApp.escapeHtml(r.student_name) + '</strong> (#' + r.student_id + ')</a></td>' +
+        '<td>' + VSFApp.escapeHtml(r.reminder_type) + '</td>' +
+        '<td>' + VSFApp.escapeHtml(r.base_assessment_date) + '</td>' +
+        '<td>' + VSFApp.escapeHtml(r.due_date) + '</td>' +
+        '<td>' + VSFApp.escapeHtml(r.message) + '</td>' +
+        '<td>' + badge + '</td>' +
+        '<td>' + actionBtn + '</td>' +
+      '</tr>';
+    }).join("");
+  }
+
+  async function loadAll() {
+    const res = await VSFApp.apiFetch("/api/reminders");
+    const data = await res.json();
+    if (!res.ok) {
+      VSFApp.showAlert("remAlert", data.message || "Could not load reminders.", "error");
+      return;
+    }
+    allReminders = data.reminders || [];
+    renderTable();
+  }
+
+  document.getElementById("remFilter").addEventListener("change", renderTable);
+
+  document.getElementById("remTbody").addEventListener("click", async function (e) {
+    const btn = e.target.closest("[data-complete]");
+    if (!btn) return;
+    const rid = btn.getAttribute("data-complete");
+    const res = await VSFApp.apiFetch("/api/reminders/" + rid + "/complete", { method: "POST" });
+    if (res.ok) {
+      VSFApp.showAlert("remAlert", "Reminder marked as completed.", "success");
+      await loadAll();
+    }
+  });
+
+  document.getElementById("scheduleForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const sid = document.getElementById("remStudent").value;
+    const res = await VSFApp.apiFetch("/api/students/" + sid + "/reminders", {
+      method: "POST",
+      body: JSON.stringify({
+        due_date: document.getElementById("remDate").value,
+        reminder_type: document.getElementById("remType").value,
+        message: document.getElementById("remMsg").value.trim()
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      VSFApp.showAlert("remAlert", data.message || "Could not schedule reminder.", "error");
+      return;
+    }
+    VSFApp.showAlert("remAlert", data.message, "success");
+    document.getElementById("remMsg").value = "";
+    await loadAll();
+  });
+
+  (async function init() {
+    VSFApp.wireShellControls();
+    const user = await VSFApp.requireAuth();
+    if (!user) return;
+    userRole = user.role;
+    VSFApp.buildShell("/notifications", user);
+
+    if (userRole === "admin" || userRole === "teacher") {
+      document.getElementById("scheduleCard").style.display = "block";
+      const sRes = await VSFApp.apiFetch("/api/students");
+      const sJson = await sRes.json();
+      const sel = document.getElementById("remStudent");
+      sel.innerHTML = (sJson.students || []).map(function (s) {
+        return '<option value="' + s.student_id + '">' + VSFApp.escapeHtml(s.student_name) + ' (ID #' + s.student_id + ')</option>';
+      }).join("");
+    }
+    await loadAll();
+  })();
+})();
+</script>
+{% endblock %}

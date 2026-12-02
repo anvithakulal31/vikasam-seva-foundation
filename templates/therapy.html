@@ -1,0 +1,336 @@
+{% extends "base.html" %}
+{% block title %}Therapy &amp; Diagnostic Modules{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2 class="page-title">Therapy &amp; Diagnostic Evaluation Modules</h2>
+    <p class="page-subtitle">Complete Occupational Therapy, Speech &amp; Language Diagnostic Report, ABA Report, Behavioural Therapy, Special Education, and Team Sign-Off linked to a Student ID.</p>
+  </div>
+</div>
+
+<div id="thAlert" class="alert" role="status"></div>
+
+<section class="card mb-4">
+  <div class="form-grid">
+    <div class="field">
+      <label for="thStudentSelect">Select Student</label>
+      <select id="thStudentSelect"></select>
+    </div>
+    <div class="field" style="display:flex;align-items:flex-end;gap:10px">
+      <a href="#" id="openStudentProfileBtn" class="btn btn-outline btn-sm">Open Full Student Profile</a>
+      <button type="button" id="thPdfBtn" class="btn btn-primary btn-sm">Download Student PDF</button>
+    </div>
+  </div>
+</section>
+
+<div class="tabs" id="thTabs">
+  <button type="button" class="tab-btn active" data-tpanel="panelOt">Occupational Therapy</button>
+  <button type="button" class="tab-btn" data-tpanel="panelSpeech">Speech &amp; Language</button>
+  <button type="button" class="tab-btn" data-tpanel="panelAba">ABA Report</button>
+  <button type="button" class="tab-btn" data-tpanel="panelBehav">Behavioural Therapy</button>
+  <button type="button" class="tab-btn" data-tpanel="panelSped">Special Education</button>
+  <button type="button" class="tab-btn" data-tpanel="panelRec">Recommendations &amp; Sign-Off</button>
+</div>
+
+<section class="tab-panel active card" id="panelOt">
+  <form id="otModForm">
+    <div id="otModFields"></div>
+    <div class="btn-row between mt-4">
+      <label class="check-row"><input type="checkbox" id="mOtShare"><span>Share OT updates with parent</span></label>
+      <div class="btn-row">
+        <button type="button" class="btn btn-secondary btn-sm" id="mOtDraftBtn">Save as Draft</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Occupational Therapy</button>
+      </div>
+    </div>
+  </form>
+</section>
+
+<section class="tab-panel card" id="panelSpeech">
+  <form id="spModForm">
+    <div id="spModFields"></div>
+    <div class="btn-row between mt-4">
+      <label class="check-row"><input type="checkbox" id="mSpShare"><span>Share Speech updates with parent</span></label>
+      <div class="btn-row">
+        <button type="button" class="btn btn-secondary btn-sm" id="mSpDraftBtn">Save as Draft</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Speech &amp; Language</button>
+      </div>
+    </div>
+  </form>
+</section>
+
+<section class="tab-panel card" id="panelAba">
+  <form id="abaModForm">
+    <div id="abaModFields"></div>
+    <div class="btn-row between mt-4">
+      <label class="check-row"><input type="checkbox" id="mAbaShare"><span>Share ABA updates with parent</span></label>
+      <div class="btn-row">
+        <button type="button" class="btn btn-secondary btn-sm" id="mAbaDraftBtn">Save as Draft</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save ABA Report</button>
+      </div>
+    </div>
+  </form>
+</section>
+
+<section class="tab-panel card" id="panelBehav">
+  <form id="btModForm" class="form-grid">
+    <div class="field"><label for="mBtDate">Session Date</label><input type="date" id="mBtDate"></div>
+    <div class="field"><label for="mBtScore">Progress Score (0-100)</label><input type="number" id="mBtScore" min="0" max="100" step="0.5"></div>
+    <div class="field"><label for="mBtSocial">Social Interaction</label><input type="text" id="mBtSocial"></div>
+    <div class="field"><label for="mBtAttn">Attention &amp; Concentration</label><input type="text" id="mBtAttn"></div>
+    <div class="field"><label for="mBtEmot">Emotional Regulation</label><input type="text" id="mBtEmot"></div>
+    <div class="field"><label for="mBtChall">Identified Challenges</label><input type="text" id="mBtChall"></div>
+    <div class="field"><label for="mBtObs">Behavioural Observations</label><textarea id="mBtObs" rows="2"></textarea></div>
+    <div class="field"><label for="mBtStrat">Strategies Used</label><textarea id="mBtStrat" rows="2"></textarea></div>
+    <div class="field"><label for="mBtProg">Progress Observations</label><textarea id="mBtProg" rows="2"></textarea></div>
+    <div class="field"><label for="mBtRec">Recommendations</label><textarea id="mBtRec" rows="2"></textarea></div>
+    <div class="col-span-full btn-row between">
+      <label class="check-row"><input type="checkbox" id="mBtShare"><span>Share with parent</span></label>
+      <div class="btn-row">
+        <button type="button" class="btn btn-secondary btn-sm" id="mBtDraftBtn">Save as Draft</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Behavioural Therapy</button>
+      </div>
+    </div>
+  </form>
+</section>
+
+<section class="tab-panel card" id="panelSped">
+  <form id="seModForm" class="form-grid">
+    <div class="field"><label for="mSeDate">Session Date</label><input type="date" id="mSeDate"></div>
+    <div class="field"><label for="mSeScore">Progress Score (0-100)</label><input type="number" id="mSeScore" min="0" max="100" step="0.5"></div>
+    <div class="field"><label for="mSeLearn">Learning Abilities</label><input type="text" id="mSeLearn"></div>
+    <div class="field"><label for="mSeAcad">Academic Skills</label><input type="text" id="mSeAcad"></div>
+    <div class="field"><label for="mSeCog">Cognitive Development</label><input type="text" id="mSeCog"></div>
+    <div class="field"><label for="mSeGoals">Individual Learning Goals</label><input type="text" id="mSeGoals"></div>
+    <div class="field"><label for="mSeAct">Activities Completed</label><textarea id="mSeAct" rows="2"></textarea></div>
+    <div class="field"><label for="mSeObs">Teacher Observations</label><textarea id="mSeObs" rows="2"></textarea></div>
+    <div class="field col-span-full"><label for="mSeRec">Recommendations</label><textarea id="mSeRec" rows="2"></textarea></div>
+    <div class="col-span-full btn-row between">
+      <label class="check-row"><input type="checkbox" id="mSeShare"><span>Share with parent</span></label>
+      <div class="btn-row">
+        <button type="button" class="btn btn-secondary btn-sm" id="mSeDraftBtn">Save as Draft</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Special Education</button>
+      </div>
+    </div>
+  </form>
+</section>
+
+<section class="tab-panel card" id="panelRec">
+  <form id="recModForm">
+    <div id="recModFields"></div>
+    <div class="btn-row end mt-4">
+      <button type="button" class="btn btn-secondary btn-sm" id="mRecDraftBtn">Save as Draft</button>
+      <button type="submit" class="btn btn-primary btn-sm">Save Recommendations &amp; Sign-Off</button>
+    </div>
+  </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/diagnostic_forms.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  document.getElementById("otModFields").innerHTML = VSFDiagnostic.buildOtHtml();
+  document.getElementById("spModFields").innerHTML = VSFDiagnostic.buildSpeechHtml();
+  document.getElementById("abaModFields").innerHTML = VSFDiagnostic.buildAbaHtml();
+  document.getElementById("recModFields").innerHTML = VSFDiagnostic.buildRecommendationsHtml();
+  VSFDiagnostic.wireOtherSelects(document.getElementById("spModForm"));
+
+  document.getElementById("thTabs").addEventListener("click", function (e) {
+    const btn = e.target.closest("[data-tpanel]");
+    if (!btn) return;
+    document.querySelectorAll("#thTabs .tab-btn").forEach(function (b) { b.classList.toggle("active", b === btn); });
+    document.querySelectorAll(".tab-panel").forEach(function (p) { p.classList.toggle("active", p.id === btn.getAttribute("data-tpanel")); });
+  });
+
+  async function loadSelectedStudent() {
+    const sid = document.getElementById("thStudentSelect").value;
+    if (!sid) return;
+    document.getElementById("openStudentProfileBtn").href = "/students/" + sid;
+    const res = await VSFApp.apiFetch("/api/students/" + sid);
+    const json = await res.json();
+    if (!res.ok) return;
+    const b = json.data;
+
+    const ot = b.occupational_therapy || {};
+    VSFDiagnostic.fillForm(document.getElementById("otModForm"), {
+      generalObservation: ot.general_observation,
+      grossMotorSkills: ot.gross_motor_skills,
+      fineMotorSkills: ot.fine_motor_skills,
+      cognitivePerceptualSocial: ot.cognitive_perceptual_social,
+      seeking: ot.seeking,
+      avoiding: ot.avoiding,
+      sensitivity: ot.sensitivity,
+      registration: ot.registration,
+      generalProcessing: ot.general_processing,
+      auditoryProcessing: ot.auditory_processing,
+      visualProcessing: ot.visual_processing,
+      touchProcessing: ot.touch_processing,
+      movementProcessing: ot.movement_processing,
+      oralBehavioralProcessing: ot.oral_behavioral_processing,
+      playClassification: ot.play_classification,
+      groomingHygiene: ot.grooming_hygiene,
+      eatingFeeding: ot.eating_feeding,
+      bathingToiletingDressing: ot.bathing_toileting_dressing,
+      handEyeCoordination: ot.hand_eye_coordination,
+      selfCareActivities: ot.self_care_activities,
+      dailyLivingActivities: ot.daily_living_activities,
+      functionalIndependence: ot.functional_independence,
+      nextReviewDate: ot.next_review_date,
+      progressScore: ot.progress_score,
+      therapistObservations: ot.therapist_observations,
+      recommendations: ot.recommendations
+    });
+    document.getElementById("mOtShare").checked = Boolean(ot.shared_with_parent);
+
+    const sp = b.speech_language || {};
+    const spMerge = Object.assign({}, sp.payload || {}, {
+      communicationSkills: sp.communication_skills || (sp.payload && sp.payload.communicationSkills) || "",
+      speechDevelopment: sp.speech_development || "",
+      languageComprehension: sp.language_comprehension || sp.receptive_age || "",
+      expressiveLanguage: sp.expressive_language || sp.expressive_age || "",
+      vocabulary: sp.vocabulary || "",
+      progressScore: sp.progress_score ?? "",
+      therapistObservations: sp.therapist_observations || "",
+      recommendations: sp.recommendations || "",
+      provisionalDiagnosis: sp.provisional_diagnosis || (sp.payload && sp.payload.provisionalDiagnosis) || ""
+    });
+    VSFDiagnostic.fillForm(document.getElementById("spModForm"), spMerge);
+    document.getElementById("mSpShare").checked = Boolean(sp.shared_with_parent);
+
+    const aba = b.aba || {};
+    const abaMerge = Object.assign({}, aba.payload || {}, {
+      identifiedReinforcers: aba.identified_reinforcers || (aba.payload && aba.payload.identifiedReinforcers) || ""
+    });
+    VSFDiagnostic.fillForm(document.getElementById("abaModForm"), abaMerge);
+    document.getElementById("mAbaShare").checked = Boolean(aba.shared_with_parent);
+
+    const bt = b.behavioural_therapy || {};
+    document.getElementById("mBtDate").value = bt.therapy_date || new Date().toISOString().slice(0, 10);
+    document.getElementById("mBtScore").value = bt.progress_score ?? "";
+    document.getElementById("mBtSocial").value = bt.social_interaction || "";
+    document.getElementById("mBtAttn").value = bt.attention_concentration || "";
+    document.getElementById("mBtEmot").value = bt.emotional_regulation || "";
+    document.getElementById("mBtChall").value = bt.identified_challenges || "";
+    document.getElementById("mBtObs").value = bt.behavioural_observations || "";
+    document.getElementById("mBtStrat").value = bt.strategies_used || "";
+    document.getElementById("mBtProg").value = bt.progress_observations || "";
+    document.getElementById("mBtRec").value = bt.recommendations || "";
+    document.getElementById("mBtShare").checked = Boolean(bt.shared_with_parent);
+
+    const se = b.special_education || {};
+    document.getElementById("mSeDate").value = se.session_date || new Date().toISOString().slice(0, 10);
+    document.getElementById("mSeScore").value = se.progress_score ?? "";
+    document.getElementById("mSeLearn").value = se.learning_abilities || "";
+    document.getElementById("mSeAcad").value = se.academic_skills || "";
+    document.getElementById("mSeCog").value = se.cognitive_development || "";
+    document.getElementById("mSeGoals").value = se.individual_goals || "";
+    document.getElementById("mSeAct").value = se.activities_completed || "";
+    document.getElementById("mSeObs").value = se.teacher_observations || "";
+    document.getElementById("mSeRec").value = se.recommendations || "";
+    document.getElementById("mSeShare").checked = Boolean(se.shared_with_parent);
+
+    VSFDiagnostic.fillForm(document.getElementById("recModForm"), b.recommendations || {});
+  }
+
+  async function saveEndpoint(path, body, isDraft) {
+    const sid = document.getElementById("thStudentSelect").value;
+    body.is_draft = isDraft;
+    const res = await VSFApp.apiFetch("/api/students/" + sid + path, {
+      method: "POST",
+      body: JSON.stringify(body)
+    });
+    const d = await res.json();
+    if (!res.ok) return VSFApp.showAlert("thAlert", d.message || "Error saving.", "error");
+    VSFApp.showAlert("thAlert", isDraft ? "Saved as draft." : d.message, "success");
+  }
+
+  function submitOt(isDraft) {
+    const body = VSFDiagnostic.collectForm(document.getElementById("otModForm"));
+    body.shared_with_parent = document.getElementById("mOtShare").checked;
+    saveEndpoint("/therapy/occupational", body, isDraft);
+  }
+  document.getElementById("otModForm").addEventListener("submit", function (e) { e.preventDefault(); submitOt(false); });
+  document.getElementById("mOtDraftBtn").addEventListener("click", function () { submitOt(true); });
+
+  function submitSpeech(isDraft) {
+    const body = VSFDiagnostic.collectForm(document.getElementById("spModForm"));
+    body.shared_with_parent = document.getElementById("mSpShare").checked;
+    saveEndpoint("/therapy/speech", body, isDraft);
+  }
+  document.getElementById("spModForm").addEventListener("submit", function (e) { e.preventDefault(); submitSpeech(false); });
+  document.getElementById("mSpDraftBtn").addEventListener("click", function () { submitSpeech(true); });
+
+  function submitAba(isDraft) {
+    const body = VSFDiagnostic.collectForm(document.getElementById("abaModForm"));
+    body.shared_with_parent = document.getElementById("mAbaShare").checked;
+    saveEndpoint("/therapy/aba", body, isDraft);
+  }
+  document.getElementById("abaModForm").addEventListener("submit", function (e) { e.preventDefault(); submitAba(false); });
+  document.getElementById("mAbaDraftBtn").addEventListener("click", function () { submitAba(true); });
+
+  const getBt = () => ({
+    therapyDate: document.getElementById("mBtDate").value,
+    progressScore: document.getElementById("mBtScore").value,
+    socialInteraction: document.getElementById("mBtSocial").value,
+    attentionConcentration: document.getElementById("mBtAttn").value,
+    emotionalRegulation: document.getElementById("mBtEmot").value,
+    identifiedChallenges: document.getElementById("mBtChall").value,
+    behaviouralObservations: document.getElementById("mBtObs").value,
+    strategiesUsed: document.getElementById("mBtStrat").value,
+    progressObservations: document.getElementById("mBtProg").value,
+    recommendations: document.getElementById("mBtRec").value,
+    shared_with_parent: document.getElementById("mBtShare").checked
+  });
+  document.getElementById("btModForm").addEventListener("submit", function (e) { e.preventDefault(); saveEndpoint("/therapy/behavioural", getBt(), false); });
+  document.getElementById("mBtDraftBtn").addEventListener("click", function () { saveEndpoint("/therapy/behavioural", getBt(), true); });
+
+  const getSe = () => ({
+    sessionDate: document.getElementById("mSeDate").value,
+    progressScore: document.getElementById("mSeScore").value,
+    learningAbilities: document.getElementById("mSeLearn").value,
+    academicSkills: document.getElementById("mSeAcad").value,
+    cognitiveDevelopment: document.getElementById("mSeCog").value,
+    individualGoals: document.getElementById("mSeGoals").value,
+    activitiesCompleted: document.getElementById("mSeAct").value,
+    teacherObservations: document.getElementById("mSeObs").value,
+    recommendations: document.getElementById("mSeRec").value,
+    shared_with_parent: document.getElementById("mSeShare").checked
+  });
+  document.getElementById("seModForm").addEventListener("submit", function (e) { e.preventDefault(); saveEndpoint("/therapy/special_education", getSe(), false); });
+  document.getElementById("mSeDraftBtn").addEventListener("click", function () { saveEndpoint("/therapy/special_education", getSe(), true); });
+
+  document.getElementById("recModForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    saveEndpoint("/recommendations", VSFDiagnostic.collectForm(document.getElementById("recModForm")), false);
+  });
+  document.getElementById("mRecDraftBtn").addEventListener("click", function () {
+    saveEndpoint("/recommendations", VSFDiagnostic.collectForm(document.getElementById("recModForm")), true);
+  });
+
+  document.getElementById("thPdfBtn").addEventListener("click", function () {
+    const sid = document.getElementById("thStudentSelect").value;
+    if (!sid) return;
+    VSFApp.downloadPdf(sid, false).then(function (f) { VSFApp.triggerDownload(f.blob, f.filename); });
+  });
+
+  document.getElementById("thStudentSelect").addEventListener("change", loadSelectedStudent);
+
+  (async function init() {
+    VSFApp.wireShellControls();
+    const user = await VSFApp.requireAuth(["admin", "teacher"]);
+    if (!user) return;
+    VSFApp.buildShell("/therapy", user);
+    const res = await VSFApp.apiFetch("/api/students");
+    const json = await res.json();
+    const sel = document.getElementById("thStudentSelect");
+    sel.innerHTML = (json.students || []).map(function (s) {
+      return '<option value="' + s.student_id + '">' + VSFApp.escapeHtml(s.student_name) + ' (ID #' + s.student_id + ')</option>';
+    }).join("");
+    await loadSelectedStudent();
+  })();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,1254 @@
+{% extends "base.html" %}
+{% block title %}Student Profile{% endblock %}
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2 class="page-title">Individual Student Progress Profile</h2>
+    <p class="page-subtitle">All records, charts, therapy notes, and reports on this page belong exclusively to this student.</p>
+  </div>
+  <div class="btn-row">
+    <a href="/students" class="btn btn-outline btn-sm">Back to Students</a>
+    <button type="button" class="btn btn-outline btn-sm" id="printPdfBtn">Print PDF</button>
+    <button type="button" class="btn btn-primary btn-sm" id="downloadPdfBtn">Generate PDF Report</button>
+  </div>
+</div>
+
+<div id="profileAlert" class="alert" role="status"></div>
+
+<!-- PROFILE HEADER CARD -->
+<section class="card mb-4">
+  <div class="profile-banner">
+    <div class="profile-identity">
+      <div class="avatar" id="stAvatar">?</div>
+      <div>
+        <h3 style="margin:0;font-size:20px;color:var(--navy)" id="stHeaderName">Loading...</h3>
+        <div style="font-size:13px;color:var(--muted)" id="stHeaderMeta">Student ID #—</div>
+      </div>
+    </div>
+    <div class="btn-row" id="staffQuickActions"></div>
+  </div>
+
+  <div class="meta-grid">
+    <div class="meta-item"><label>Age / Gender</label><div id="metaAgeGender">—</div></div>
+    <div class="meta-item"><label>Parent / Guardian</label><div id="metaParent">—</div></div>
+    <div class="meta-item"><label>Registration Date</label><div id="metaRegDate">—</div></div>
+    <div class="meta-item"><label>Latest Assessment</label><div id="metaLatestDate">—</div></div>
+    <div class="meta-item"><label>Next Assessment Due</label><div id="metaNextDate">—</div></div>
+    <div class="meta-item"><label>Assigned Teacher</label><div id="metaTeacher">—</div></div>
+    <div class="meta-item"><label>Preferred Language</label><div id="metaLang">—</div></div>
+    <div class="meta-item"><label>Diagnosis</label><div id="metaDiag">—</div></div>
+  </div>
+</section>
+
+<!-- 7 PROFILE TABS -->
+<div class="tabs" id="profileTabs">
+  <button type="button" class="tab-btn active" data-ptab="tabOverview">1. Overview</button>
+  <button type="button" class="tab-btn" data-ptab="tabProgress">2. Progress</button>
+  <button type="button" class="tab-btn" data-ptab="tabAssessments">3. Assessments</button>
+  <button type="button" class="tab-btn" data-ptab="tabTherapy">4. Therapy Records</button>
+  <button type="button" class="tab-btn staff-only" data-ptab="tabCaseHistory">5. Case History</button>
+  <button type="button" class="tab-btn" data-ptab="tabReports">6. Reports</button>
+  <button type="button" class="tab-btn" data-ptab="tabShared">7. Shared with Parents</button>
+</div>
+
+<!-- TAB 1: OVERVIEW -->
+<section class="tab-panel active" id="tabOverview">
+  <div class="card mb-4">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title" id="overviewChartTitle">Individual Progress Graph</h3>
+        <div class="text-sm text-muted" id="overviewChartNote"></div>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" class="btn btn-outline btn-sm" id="btnViewAllGraphs">All 8 Domain Graphs</button>
+        <button type="button" class="btn btn-primary btn-sm staff-only" id="btnOverviewAddAssess">+ Record Assessment</button>
+      </div>
+    </div>
+    <div style="height:260px;"><canvas id="chStudentOverview"></canvas></div>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="card-title mb-4">Basic &amp; General Details</h3>
+      <div id="overviewBasic"></div>
+    </div>
+    <div class="card">
+      <h3 class="card-title mb-4">Parent &amp; Medical Details</h3>
+      <div id="overviewParentMed"></div>
+    </div>
+  </div>
+  <div class="card mt-4">
+    <div class="card-header">
+      <h3 class="card-title">Upcoming Assessment Reminders</h3>
+    </div>
+    <div id="overviewReminders"></div>
+  </div>
+</section>
+
+<!-- TAB 2: PROGRESS (8 INDIVIDUAL CHART.JS GRAPHS + SUMMARY) -->
+<section class="tab-panel" id="tabProgress">
+  <div class="card mb-4">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Individual Progress Over Time</h3>
+        <p class="page-subtitle" style="margin:2px 0 0">8 domain-specific graphs displaying recorded scores only for this student.</p>
+      </div>
+      <div class="btn-row">
+        <label for="periodCompareSelect" style="margin:0;font-size:12px">Comparison Period:</label>
+        <select id="periodCompareSelect" style="width:auto;height:34px">
+          <option value="all">Initial vs Latest (All)</option>
+          <option value="3-month">Initial vs 3-Month</option>
+          <option value="6-month">Initial vs 6-Month</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card" style="padding:14px"><h4 style="margin:0 0 8px;color:var(--navy)">1. Communication Development</h4><div class="chart-box-sm"><canvas id="chComm"></canvas></div></div>
+      <div class="card" style="padding:14px"><h4 style="margin:0 0 8px;color:var(--navy)">2. Social Skills</h4><div class="chart-box-sm"><canvas id="chSocial"></canvas></div></div>
+      <div class="card" style="padding:14px"><h4 style="margin:0 0 8px;color:var(--navy)">3. Learning Abilities</h4><div class="chart-box-sm"><canvas id="chLearn"></canvas></div></div>
+      <div class="card" style="padding:14px"><h4 style="margin:0 0 8px;color:var(--navy)">4. Daily Living Skills</h4><div class="chart-box-sm"><canvas id="chDaily"></canvas></div></div>
+      <div class="card" style="padding:14px"><h4 style="margin:0 0 8px;color:var(--navy)">5. Occupational Therapy</h4><div class="chart-box-sm"><canvas id="chOt"></canvas></div></div>
+      <div class="card" style="padding:14px"><h4 style="margin:0 0 8px;color:var(--navy)">6. Speech &amp; Language Therapy</h4><div class="chart-box-sm"><canvas id="chSpeech"></canvas></div></div>
+      <div class="card" style="padding:14px"><h4 style="margin:0 0 8px;color:var(--navy)">7. Behavioural Development</h4><div class="chart-box-sm"><canvas id="chBehav"></canvas></div></div>
+      <div class="card" style="padding:14px"><h4 style="margin:0 0 8px;color:var(--navy)">8. Overall Progress</h4><div class="chart-box-sm"><canvas id="chOverall"></canvas></div></div>
+    </div>
+  </div>
+
+  <!-- Individual Progress Summary -->
+  <div class="card">
+    <h3 class="card-title mb-4">Individual Progress Summary</h3>
+    <div id="progressSummaryBody"></div>
+  </div>
+</section>
+
+<!-- TAB 3: ASSESSMENTS -->
+<section class="tab-panel" id="tabAssessments">
+  <div class="card mb-4 staff-only">
+    <h3 class="card-title mb-4">Record Periodic Assessment</h3>
+    <form id="periodicAssessForm" class="form-grid-3">
+      <div class="field"><label for="paDate">Assessment Date *</label><input type="date" id="paDate" required></div>
+      <div class="field">
+        <label for="paPeriod">Assessment Period</label>
+        <select id="paPeriod">
+          <option value="Initial">Initial Assessment</option>
+          <option value="3-Month">3-Month Assessment</option>
+          <option value="6-Month">6-Month Assessment</option>
+          <option value="Follow-Up">Later / Follow-Up</option>
+        </select>
+      </div>
+      <div class="field"><label for="paNextDate">Next Follow-Up Date</label><input type="date" id="paNextDate"></div>
+
+      <div class="field"><label for="paComm">Communication (0-100)</label><input type="number" id="paComm" min="0" max="100" step="0.5"></div>
+      <div class="field"><label for="paSocial">Social Skills (0-100)</label><input type="number" id="paSocial" min="0" max="100" step="0.5"></div>
+      <div class="field"><label for="paLearn">Learning Abilities (0-100)</label><input type="number" id="paLearn" min="0" max="100" step="0.5"></div>
+      <div class="field"><label for="paDaily">Daily Living Skills (0-100)</label><input type="number" id="paDaily" min="0" max="100" step="0.5"></div>
+      <div class="field"><label for="paOt">Occupational Therapy (0-100)</label><input type="number" id="paOt" min="0" max="100" step="0.5"></div>
+      <div class="field"><label for="paSpeech">Speech Therapy (0-100)</label><input type="number" id="paSpeech" min="0" max="100" step="0.5"></div>
+      <div class="field"><label for="paBehav">Behavioural (0-100)</label><input type="number" id="paBehav" min="0" max="100" step="0.5"></div>
+      <div class="field" style="grid-column:span 2"><label for="paSupport">Areas Requiring Additional Support</label><input type="text" id="paSupport" placeholder="Specific skills needing focus"></div>
+
+      <div class="field col-span-full"><label for="paObs">Teacher Observations</label><textarea id="paObs" rows="2"></textarea></div>
+      <div class="field col-span-full"><label for="paRec">Recommendations</label><textarea id="paRec" rows="2"></textarea></div>
+
+      <div class="col-span-full btn-row between">
+        <label class="check-row"><input type="checkbox" id="paShareParent"><span>Share this assessment with linked parent</span></label>
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary btn-sm" id="paDraftBtn">Save as Draft</button>
+          <button type="submit" class="btn btn-primary btn-sm">Submit Assessment</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <div class="card mb-4">
+    <h3 class="card-title mb-4">Assessment History</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>Date</th><th>Period</th><th>Comm.</th><th>Social</th><th>Learning</th><th>Daily</th><th>OT</th><th>Speech</th><th>Behav.</th><th>Overall</th><th>Status</th></tr>
+        </thead>
+        <tbody id="assessHistoryTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Tabbed Clinical Domain Assessments -->
+  <div class="card staff-only">
+    <h3 class="card-title mb-4">Detailed Domain Assessment Forms</h3>
+    <div class="tabs" id="domainSubTabs">
+      <button type="button" class="tab-btn active" data-domain="behavioural">Behavioural</button>
+      <button type="button" class="tab-btn" data-domain="communication">Communication</button>
+      <button type="button" class="tab-btn" data-domain="social">Social Skills</button>
+      <button type="button" class="tab-btn" data-domain="learning">Learning Skills</button>
+      <button type="button" class="tab-btn" data-domain="daily_living">Daily Living Skills</button>
+    </div>
+    <form id="domainForm" class="form-grid">
+      <div class="field"><label for="domDate">Assessment Date</label><input type="date" id="domDate"></div>
+      <div class="field"><label for="domScore">Domain Score (0-100)</label><input type="number" id="domScore" min="0" max="100" step="0.5"></div>
+      <div class="field"><label for="domStrengths">Observed Strengths</label><textarea id="domStrengths" rows="2"></textarea></div>
+      <div class="field"><label for="domChallenges">Challenges</label><textarea id="domChallenges" rows="2"></textarea></div>
+      <div class="field"><label for="domObs">Clinical Observations</label><textarea id="domObs" rows="2"></textarea></div>
+      <div class="field"><label for="domStrat">Support Strategies</label><textarea id="domStrat" rows="2"></textarea></div>
+      <div class="field col-span-full"><label for="domRec">Recommendations</label><textarea id="domRec" rows="2"></textarea></div>
+      <div class="col-span-full btn-row end">
+        <button type="button" class="btn btn-secondary btn-sm" id="domDraftBtn">Save as Draft</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Domain Assessment</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<!-- TAB 4: THERAPY RECORDS -->
+<section class="tab-panel" id="tabTherapy">
+  <div class="card">
+    <div class="tabs" id="therapySubTabs">
+      <button type="button" class="tab-btn active" data-ttab="thOt">Occupational Therapy</button>
+      <button type="button" class="tab-btn" data-ttab="thSpeech">Speech &amp; Language</button>
+      <button type="button" class="tab-btn" data-ttab="thAba">ABA Report</button>
+      <button type="button" class="tab-btn" data-ttab="thBehav">Behavioural Therapy</button>
+      <button type="button" class="tab-btn" data-ttab="thSped">Special Education</button>
+      <button type="button" class="tab-btn staff-only" data-ttab="thRec">Recommendations &amp; Sign-Off</button>
+    </div>
+
+    <div id="therapyViewSummary" class="mb-4"></div>
+
+    <!-- OT Form (Full Evaluation + Toddler Sensory Profile 2 + Play & ADL) -->
+    <form id="otForm" class="therapy-sub-form staff-only" style="display:block">
+      <div id="profOtFields"></div>
+      <div class="btn-row between mt-4">
+        <label class="check-row"><input type="checkbox" id="otShare"><span>Share OT updates with parent</span></label>
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary btn-sm" id="otDraftBtn">Save as Draft</button>
+          <button type="submit" class="btn btn-primary btn-sm">Save Occupational Therapy</button>
+        </div>
+      </div>
+    </form>
+
+    <!-- Speech Form (Full OPME + Pragmatic Matrix + REELS + M-CHAT + Provisional Diagnosis) -->
+    <form id="speechForm" class="therapy-sub-form staff-only" style="display:none">
+      <div id="profSpeechFields"></div>
+      <div class="btn-row between mt-4">
+        <label class="check-row"><input type="checkbox" id="spShare"><span>Share Speech updates with parent</span></label>
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary btn-sm" id="spDraftBtn">Save as Draft</button>
+          <button type="submit" class="btn btn-primary btn-sm">Save Speech Therapy</button>
+        </div>
+      </div>
+    </form>
+
+    <!-- ABA Form (9 Curriculum Domains + Reinforcers) -->
+    <form id="abaForm" class="therapy-sub-form staff-only" style="display:none">
+      <div id="profAbaFields"></div>
+      <div class="btn-row between mt-4">
+        <label class="check-row"><input type="checkbox" id="abaShare"><span>Share ABA updates with parent</span></label>
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary btn-sm" id="abaDraftBtn">Save as Draft</button>
+          <button type="submit" class="btn btn-primary btn-sm">Save ABA Report</button>
+        </div>
+      </div>
+    </form>
+
+    <!-- Behavioural Form -->
+    <form id="behavForm" class="therapy-sub-form staff-only" style="display:none">
+      <div class="form-grid">
+        <div class="field"><label for="btDate">Session Date</label><input type="date" id="btDate"></div>
+        <div class="field"><label for="btScore">Progress Score (0-100)</label><input type="number" id="btScore" min="0" max="100" step="0.5"></div>
+        <div class="field"><label for="btSocial">Social Interaction</label><input type="text" id="btSocial"></div>
+        <div class="field"><label for="btAttn">Attention &amp; Concentration</label><input type="text" id="btAttn"></div>
+        <div class="field"><label for="btEmot">Emotional Regulation</label><input type="text" id="btEmot"></div>
+        <div class="field"><label for="btChall">Identified Challenges</label><input type="text" id="btChall"></div>
+        <div class="field"><label for="btObs">Behavioural Observations</label><textarea id="btObs" rows="2"></textarea></div>
+        <div class="field"><label for="btStrat">Strategies Used</label><textarea id="btStrat" rows="2"></textarea></div>
+        <div class="field"><label for="btProg">Progress Observations</label><textarea id="btProg" rows="2"></textarea></div>
+        <div class="field"><label for="btRec">Recommendations</label><textarea id="btRec" rows="2"></textarea></div>
+        <div class="col-span-full btn-row between">
+          <label class="check-row"><input type="checkbox" id="btShare"><span>Share Behavioural updates with parent</span></label>
+          <div class="btn-row">
+            <button type="button" class="btn btn-secondary btn-sm" id="btDraftBtn">Save as Draft</button>
+            <button type="submit" class="btn btn-primary btn-sm">Save Behavioural Therapy</button>
+          </div>
+        </div>
+      </div>
+    </form>
+
+    <!-- Special Education Form -->
+    <form id="spedForm" class="therapy-sub-form staff-only" style="display:none">
+      <div class="form-grid">
+        <div class="field"><label for="seDate">Session Date</label><input type="date" id="seDate"></div>
+        <div class="field"><label for="seScore">Progress Score (0-100)</label><input type="number" id="seScore" min="0" max="100" step="0.5"></div>
+        <div class="field"><label for="seLearn">Learning Abilities</label><input type="text" id="seLearn"></div>
+        <div class="field"><label for="seAcad">Academic Skills</label><input type="text" id="seAcad"></div>
+        <div class="field"><label for="seCog">Cognitive Development</label><input type="text" id="seCog"></div>
+        <div class="field"><label for="seGoals">Individual Learning Goals</label><input type="text" id="seGoals"></div>
+        <div class="field"><label for="seAct">Activities Completed</label><textarea id="seAct" rows="2"></textarea></div>
+        <div class="field"><label for="seObs">Teacher Observations</label><textarea id="seObs" rows="2"></textarea></div>
+        <div class="field col-span-full"><label for="seRec">Recommendations</label><textarea id="seRec" rows="2"></textarea></div>
+        <div class="col-span-full btn-row between">
+          <label class="check-row"><input type="checkbox" id="seShare"><span>Share Special Ed updates with parent</span></label>
+          <div class="btn-row">
+            <button type="button" class="btn btn-secondary btn-sm" id="seDraftBtn">Save as Draft</button>
+            <button type="submit" class="btn btn-primary btn-sm">Save Special Education</button>
+          </div>
+        </div>
+      </div>
+    </form>
+
+    <!-- Recommendations & Team Sign-Off Form -->
+    <form id="recForm" class="therapy-sub-form staff-only" style="display:none">
+      <div id="profRecFields"></div>
+      <div class="btn-row end mt-4">
+        <button type="button" class="btn btn-secondary btn-sm" id="recDraftBtn">Save as Draft</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Recommendations &amp; Sign-Off</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<!-- TAB 5: CASE HISTORY (ORGANIZED SUB-TABS) -->
+<section class="tab-panel staff-only" id="tabCaseHistory">
+  <div class="card">
+    <div class="tabs" id="historySubTabs">
+      <button type="button" class="tab-btn active" data-htab="histCase">Case &amp; Birth History</button>
+      <button type="button" class="tab-btn" data-htab="histFamily">Family History</button>
+      <button type="button" class="tab-btn" data-htab="histMed">Medical History</button>
+      <button type="button" class="tab-btn" data-htab="histDev">Developmental History</button>
+      <button type="button" class="tab-btn" data-htab="histEdu">Educational History</button>
+    </div>
+
+    <form id="caseForm" class="history-sub-form" style="display:block">
+      <div class="form-grid">
+        <div class="field"><label for="chPreg">Prenatal Pregnancy Health</label><textarea id="chPreg" rows="2"></textarea></div>
+        <div class="field"><label for="chPregComp">Pregnancy Complications</label><textarea id="chPregComp" rows="2"></textarea></div>
+        <div class="field"><label for="chDeliv">Delivery Type</label><select id="chDeliv"><option value="">Select</option><option value="Normal">Normal</option><option value="Cesarean">Cesarean</option><option value="Assisted">Assisted</option><option value="Unknown">Unknown</option></select></div>
+        <div class="field"><label for="chGest">Gestational Age</label><input type="text" id="chGest" placeholder="e.g. 38 weeks"></div>
+        <div class="field"><label for="chBirthWt">Birth Weight</label><input type="text" id="chBirthWt" placeholder="e.g. 2.8 kg"></div>
+        <div class="field"><label for="chBirthCry">Birth Cry</label><select id="chBirthCry"><option value="">Select</option><option value="Immediate">Immediate</option><option value="Delayed">Delayed</option><option value="NoInformation">Not Known</option></select></div>
+        <div class="field"><label for="chNicu">NICU Admission</label><select id="chNicu"><option value="">Select</option><option value="Yes">Yes</option><option value="No">No</option><option value="Unknown">Unknown</option></select></div>
+        <div class="field"><label for="chPostComp">Postnatal Complications</label><textarea id="chPostComp" rows="2"></textarea></div>
+      </div>
+      <div class="btn-row end mt-4">
+        <button type="button" class="btn btn-secondary btn-sm" data-save-case="draft">Save as Draft</button>
+        <button type="button" class="btn btn-primary btn-sm" data-save-case="final">Save Case History</button>
+      </div>
+    </form>
+
+    <form id="familyForm" class="history-sub-form" style="display:none">
+      <div class="form-grid">
+        <div class="field"><label for="fhFather">Father's Name</label><input type="text" id="fhFather"></div>
+        <div class="field"><label for="fhFatherPhone">Father's Phone</label><input type="tel" id="fhFatherPhone"></div>
+        <div class="field"><label for="fhMother">Mother's Name</label><input type="text" id="fhMother"></div>
+        <div class="field"><label for="fhMotherPhone">Mother's Phone</label><input type="tel" id="fhMotherPhone"></div>
+        <div class="field"><label for="fhSiblings">Siblings Count</label><input type="number" id="fhSiblings" min="0"></div>
+        <div class="field"><label for="fhType">Family Type</label><select id="fhType"><option value="">Select</option><option value="Nuclear">Nuclear</option><option value="Joint">Joint</option><option value="Extended">Extended</option></select></div>
+        <div class="field col-span-full"><label for="fhDetails">Family History Details</label><textarea id="fhDetails" rows="3"></textarea></div>
+      </div>
+      <div class="btn-row end mt-4">
+        <button type="button" class="btn btn-secondary btn-sm" data-save-case="draft">Save as Draft</button>
+        <button type="button" class="btn btn-primary btn-sm" data-save-case="final">Save Family History</button>
+      </div>
+    </form>
+
+    <form id="medHistForm" class="history-sub-form" style="display:none">
+      <div class="form-grid">
+        <div class="field"><label for="mhMedical">Medical History</label><textarea id="mhMedical" rows="3"></textarea></div>
+        <div class="field"><label for="mhSurgical">Surgical History</label><textarea id="mhSurgical" rows="3"></textarea></div>
+        <div class="field"><label for="mhCurrent">Current Medication</label><textarea id="mhCurrent" rows="2"></textarea></div>
+        <div class="field"><label for="mhNotes">Other Medical Notes</label><textarea id="mhNotes" rows="2"></textarea></div>
+      </div>
+      <div class="btn-row end mt-4">
+        <button type="button" class="btn btn-secondary btn-sm" data-save-case="draft">Save as Draft</button>
+        <button type="button" class="btn btn-primary btn-sm" data-save-case="final">Save Medical History</button>
+      </div>
+    </form>
+
+    <form id="devHistForm" class="history-sub-form" style="display:none">
+      <div class="form-grid">
+        <div class="field"><label for="dhHead">Head Control</label><input type="text" id="dhHead" placeholder="Age"></div>
+        <div class="field"><label for="dhTurn">Turning Over</label><input type="text" id="dhTurn" placeholder="Age"></div>
+        <div class="field"><label for="dhSit">Sitting</label><input type="text" id="dhSit" placeholder="Age"></div>
+        <div class="field"><label for="dhWalk">Walking</label><input type="text" id="dhWalk" placeholder="Age"></div>
+        <div class="field"><label for="dhBabble">Babbling</label><input type="text" id="dhBabble" placeholder="Age"></div>
+        <div class="field"><label for="dhWord">First Word</label><input type="text" id="dhWord" placeholder="Age"></div>
+        <div class="field"><label for="dhPhrases">Phrases</label><input type="text" id="dhPhrases" placeholder="Status / Age"></div>
+        <div class="field"><label for="dhSentence">First Sentence</label><input type="text" id="dhSentence" placeholder="Status / Age"></div>
+      </div>
+      <div class="btn-row end mt-4">
+        <button type="button" class="btn btn-secondary btn-sm" id="dhDraftBtn">Save as Draft</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Developmental History</button>
+      </div>
+    </form>
+
+    <form id="eduHistForm" class="history-sub-form" style="display:none">
+      <div class="form-grid">
+        <div class="field"><label for="ehSchool">School / Preschool Name</label><input type="text" id="ehSchool"></div>
+        <div class="field"><label for="ehGrade">Grade / Class Level</label><input type="text" id="ehGrade"></div>
+        <div class="field"><label for="ehMedium">Learning Medium</label><input type="text" id="ehMedium"></div>
+        <div class="field"><label for="ehAttend">Attendance Pattern</label><input type="text" id="ehAttend"></div>
+        <div class="field"><label for="ehStrengths">Academic Strengths</label><textarea id="ehStrengths" rows="2"></textarea></div>
+        <div class="field"><label for="ehChallenges">Academic Challenges</label><textarea id="ehChallenges" rows="2"></textarea></div>
+        <div class="field col-span-full"><label for="ehSupport">Special Support Received</label><textarea id="ehSupport" rows="2"></textarea></div>
+      </div>
+      <div class="btn-row end mt-4">
+        <button type="button" class="btn btn-secondary btn-sm" id="ehDraftBtn">Save as Draft</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Educational History</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<!-- TAB 6: REPORTS & UPLOADED DOCUMENTS -->
+<section class="tab-panel" id="tabReports">
+  <div class="card mb-4">
+    <div class="card-header">
+      <h3 class="card-title">Individual Student PDF Report</h3>
+      <div class="btn-row">
+        <button type="button" class="btn btn-outline btn-sm" id="repPrintBtn">Print PDF</button>
+        <button type="button" class="btn btn-primary btn-sm" id="repDownloadBtn">Download PDF</button>
+      </div>
+    </div>
+    <p class="page-subtitle">Generates a student-isolated PDF report directly from MySQL including assessment comparisons, therapy updates, and recommendations.</p>
+  </div>
+
+  <div class="card mb-4 staff-only">
+    <h3 class="card-title mb-4">Upload Supporting Report / Document</h3>
+    <form id="docUploadForm" class="form-grid-3">
+      <div class="field"><label for="docTitle">Document Title</label><input type="text" id="docTitle" required></div>
+      <div class="field"><label for="docType">Category</label><select id="docType"><option>Clinical Report</option><option>Medical Record</option><option>School Report</option><option>Therapy Plan</option></select></div>
+      <div class="field"><label for="docFile">File (PDF / Image / Doc)</label><input type="file" id="docFile" required></div>
+      <div class="col-span-full btn-row between">
+        <label class="check-row"><input type="checkbox" id="docShare"><span>Allow linked parent to view this document</span></label>
+        <button type="submit" class="btn btn-primary btn-sm">Upload Document</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3 class="card-title mb-4">Uploaded Documents</h3>
+    <div id="documentsList"></div>
+  </div>
+</section>
+
+<!-- TAB 7: SHARED WITH PARENTS -->
+<section class="tab-panel" id="tabShared">
+  <div class="card mb-4 staff-only">
+    <h3 class="card-title mb-4">Share Progress with Parent</h3>
+    <form id="shareProgressForm">
+      <div class="form-grid">
+        <div class="field"><label for="shParentName">Parent / Guardian Name</label><input type="text" id="shParentName" required></div>
+        <div class="field"><label for="shParentContact">Parent Contact / Email</label><input type="text" id="shParentContact" required></div>
+        <div class="field col-span-full"><label for="shSummary">Share Message / Summary for Parent</label><textarea id="shSummary" rows="2" placeholder="Summary of shared progress & recommendations"></textarea></div>
+      </div>
+      <div class="btn-row mt-4" style="gap:16px">
+        <label class="check-row"><input type="checkbox" class="sh-sec" value="assessments" checked><span>Assessments &amp; Progress</span></label>
+        <label class="check-row"><input type="checkbox" class="sh-sec" value="ot" checked><span>Occupational Therapy</span></label>
+        <label class="check-row"><input type="checkbox" class="sh-sec" value="speech" checked><span>Speech Therapy</span></label>
+        <label class="check-row"><input type="checkbox" class="sh-sec" value="behavioural" checked><span>Behavioural Therapy</span></label>
+        <label class="check-row"><input type="checkbox" class="sh-sec" value="special_education" checked><span>Special Education</span></label>
+        <label class="check-row"><input type="checkbox" class="sh-sec" value="aba" checked><span>ABA Report</span></label>
+      </div>
+      <label class="check-row mt-4" style="padding:10px;background:var(--gold-soft);border-radius:8px;border:1px solid #f3d79e">
+        <input type="checkbox" id="shConfirm">
+        <span id="shConfirmLabel">I confirm that I am sharing only this student's approved progress report with their linked parent/guardian.</span>
+      </label>
+      <div class="btn-row end mt-4">
+        <button type="button" class="btn btn-outline btn-sm" id="shDeviceBtn">Share PDF via Device</button>
+        <button type="submit" class="btn btn-primary btn-sm">Share Progress with Parent</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3 class="card-title mb-4">Previously Shared Reports</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Shared Date</th><th>Shared By</th><th>Recipient</th><th>Channel</th><th>Summary</th></tr></thead>
+        <tbody id="shareLogsTbody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/diagnostic_forms.js"></script>
+<script>
+(function () {
+  "use strict";
+  const STUDENT_ID = Number("{{ student_id }}");
+  let currentUser = null;
+  let currentBundle = null;
+  let domainCharts = [];
+  let overviewChart = null;
+  let activeDomainKey = "behavioural";
+
+  document.getElementById("profOtFields").innerHTML = VSFDiagnostic.buildOtHtml();
+  document.getElementById("profSpeechFields").innerHTML = VSFDiagnostic.buildSpeechHtml();
+  document.getElementById("profAbaFields").innerHTML = VSFDiagnostic.buildAbaHtml();
+  document.getElementById("profRecFields").innerHTML = VSFDiagnostic.buildRecommendationsHtml();
+  VSFDiagnostic.wireOtherSelects(document.getElementById("speechForm"));
+
+  function switchTab(tabGroupSel, panelPrefix, btnAttr, targetId) {
+    document.querySelectorAll(tabGroupSel + " .tab-btn").forEach(function (b) {
+      b.classList.toggle("active", b.getAttribute(btnAttr) === targetId);
+    });
+    document.querySelectorAll(panelPrefix).forEach(function (p) {
+      p.classList.toggle("active", p.id === targetId);
+    });
+    requestAnimationFrame(function () {
+      if (overviewChart) overviewChart.resize();
+      domainCharts.forEach(function (c) { if (c) c.resize(); });
+    });
+  }
+
+  document.getElementById("profileTabs").addEventListener("click", function (e) {
+    const btn = e.target.closest("[data-ptab]");
+    if (!btn) return;
+    switchTab("#profileTabs", ".tab-panel", "data-ptab", btn.getAttribute("data-ptab"));
+  });
+
+  document.getElementById("btnViewAllGraphs").addEventListener("click", function () {
+    switchTab("#profileTabs", ".tab-panel", "data-ptab", "tabProgress");
+  });
+
+  document.getElementById("btnOverviewAddAssess").addEventListener("click", function () {
+    switchTab("#profileTabs", ".tab-panel", "data-ptab", "tabAssessments");
+  });
+
+  document.getElementById("therapySubTabs").addEventListener("click", function (e) {
+    const btn = e.target.closest("[data-ttab]");
+    if (!btn) return;
+    const t = btn.getAttribute("data-ttab");
+    document.querySelectorAll("#therapySubTabs .tab-btn").forEach(function (b) { b.classList.toggle("active", b === btn); });
+    const map = { thOt: "otForm", thSpeech: "speechForm", thAba: "abaForm", thBehav: "behavForm", thSped: "spedForm", thRec: "recForm" };
+    Object.keys(map).forEach(function (k) {
+      const f = document.getElementById(map[k]);
+      if (f) f.style.display = (k === t && currentUser.role !== "parent") ? "block" : "none";
+    });
+  });
+
+  document.getElementById("historySubTabs").addEventListener("click", function (e) {
+    const btn = e.target.closest("[data-htab]");
+    if (!btn) return;
+    const t = btn.getAttribute("data-htab");
+    document.querySelectorAll("#historySubTabs .tab-btn").forEach(function (b) { b.classList.toggle("active", b === btn); });
+    const map = { histCase: "caseForm", histFamily: "familyForm", histMed: "medHistForm", histDev: "devHistForm", histEdu: "eduHistForm" };
+    Object.keys(map).forEach(function (k) {
+      document.getElementById(map[k]).style.display = k === t ? "block" : "none";
+    });
+  });
+
+  function kvBlock(pairs) {
+    const rows = pairs.filter(function (p) { return p[1] !== null && p[1] !== undefined && String(p[1]).trim() !== ""; });
+    if (!rows.length) return '<p class="page-subtitle">No details recorded yet.</p>';
+    return rows.map(function (p) {
+      return '<div class="list-item"><span style="color:var(--muted);font-size:12.5px">' + VSFApp.escapeHtml(p[0]) + '</span><strong style="text-align:right">' + VSFApp.escapeHtml(p[1]) + '</strong></div>';
+    }).join("");
+  }
+
+  function renderCharts(bundle) {
+    if (overviewChart) { overviewChart.destroy(); overviewChart = null; }
+    domainCharts.forEach(function (c) { if (c) c.destroy(); });
+    domainCharts = [];
+
+    const st = bundle.student || {};
+    const assessments = bundle.assessments || [];
+    const completed = assessments.filter(function (a) { return !a.is_draft; });
+    const labels = completed.length ? completed.map(function (a) { return a.assessment_date + " (" + (a.assessment_period || "Assess") + ")"; }) : ["No Assessments"];
+
+    const defs = [
+      { id: "chComm", key: "communication_score", label: "Communication", color: "#1b365d" },
+      { id: "chSocial", key: "social_skills_score", label: "Social Skills", color: "#1f6f8b" },
+      { id: "chLearn", key: "learning_score", label: "Learning Abilities", color: "#c88a1e" },
+      { id: "chDaily", key: "daily_living_score", label: "Daily Living", color: "#0f766e" },
+      { id: "chOt", key: "ot_score", label: "Occupational Therapy", color: "#3b82f6" },
+      { id: "chSpeech", key: "speech_score", label: "Speech & Language", color: "#6366f1" },
+      { id: "chBehav", key: "behavioural_score", label: "Behavioural", color: "#b45309" },
+      { id: "chOverall", key: "overall_score", label: "Overall Progress", color: "#15803d" }
+    ];
+
+    // Individual student overview graph directly on Tab 1 (View Details landing tab)
+    document.getElementById("overviewChartTitle").textContent = "Progress Graph — " + (st.student_name || "Student") + " (ID #" + STUDENT_ID + ")";
+    const noteEl = document.getElementById("overviewChartNote");
+    const ovCanvas = document.getElementById("chStudentOverview");
+
+    if (completed.length > 0) {
+      noteEl.textContent = "Showing " + completed.length + " completed assessment(s) (" + completed[0].assessment_date + (completed.length > 1 ? " to " + completed[completed.length - 1].assessment_date : "") + ").";
+      overviewChart = new Chart(ovCanvas, {
+        type: "line",
+        data: {
+          labels: labels,
+          datasets: defs.map(function (d) {
+            return {
+              label: d.label,
+              data: completed.map(function (a) { return a[d.key] != null ? Number(a[d.key]) : null; }),
+              borderColor: d.color,
+              backgroundColor: d.color + "18",
+              borderWidth: d.key === "overall_score" ? 3 : 2,
+              tension: 0.25,
+              spanGaps: true
+            };
+          })
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "bottom" } },
+          scales: { y: { beginAtZero: true, max: 100 } }
+        }
+      });
+    } else {
+      // Fallback strictly to real recorded therapy / domain scores for THIS student if available
+      const snapLabels = [];
+      const snapValues = [];
+      const snapColors = [];
+      const domainMap = {
+        communication: { label: "Communication", color: "#1b365d" },
+        social: { label: "Social Skills", color: "#1f6f8b" },
+        learning: { label: "Learning Abilities", color: "#c88a1e" },
+        daily_living: { label: "Daily Living", color: "#0f766e" },
+        behavioural: { label: "Behavioural", color: "#b45309" }
+      };
+      (bundle.domain_assessments || []).forEach(function (item) {
+        if (item.score != null && domainMap[item.domain_key]) {
+          snapLabels.push(domainMap[item.domain_key].label);
+          snapValues.push(Number(item.score));
+          snapColors.push(domainMap[item.domain_key].color);
+        }
+      });
+      [
+        { obj: bundle.occupational_therapy, label: "Occupational Therapy", color: "#3b82f6" },
+        { obj: bundle.speech_language, label: "Speech & Language", color: "#6366f1" },
+        { obj: bundle.behavioural_therapy, label: "Behavioural Therapy", color: "#b45309" },
+        { obj: bundle.special_education, label: "Special Education", color: "#15803d" }
+      ].forEach(function (t) {
+        if (t.obj && t.obj.progress_score != null) {
+          snapLabels.push(t.label);
+          snapValues.push(Number(t.obj.progress_score));
+          snapColors.push(t.color);
+        }
+      });
+
+      if (snapLabels.length > 0) {
+        noteEl.textContent = "Showing latest recorded domain/therapy scores for " + (st.student_name || "this student") + ". Record periodic assessments to track trends over time.";
+      } else {
+        noteEl.textContent = "No periodic assessments or domain scores recorded yet for " + (st.student_name || "this student") + ".";
+      }
+
+      overviewChart = new Chart(ovCanvas, {
+        type: "bar",
+        data: {
+          labels: snapLabels.length ? snapLabels : ["No Scores Recorded Yet"],
+          datasets: [{
+            label: "Recorded Score (0–100)",
+            data: snapValues.length ? snapValues : [0],
+            backgroundColor: snapColors.length ? snapColors : ["#cbd5e1"],
+            borderRadius: 6,
+            maxBarThickness: 48
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, max: 100 } }
+        }
+      });
+    }
+
+    defs.forEach(function (d) {
+      const vals = completed.length ? completed.map(function (a) { return a[d.key] != null ? Number(a[d.key]) : null; }) : [0];
+      domainCharts.push(new Chart(document.getElementById(d.id), {
+        type: "line",
+        data: {
+          labels: labels,
+          datasets: [{
+            label: d.label,
+            data: vals,
+            borderColor: d.color,
+            backgroundColor: d.color + "22",
+            tension: 0.25,
+            fill: true,
+            spanGaps: true
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, max: 100 } }
+        }
+      }));
+    });
+  }
+
+  function fillDomainForm(domainKey) {
+    activeDomainKey = domainKey;
+    const item = (currentBundle.domain_assessments || []).find(function (d) { return d.domain_key === domainKey; }) || {};
+    document.getElementById("domDate").value = item.assessment_date || new Date().toISOString().slice(0, 10);
+    document.getElementById("domScore").value = item.score ?? "";
+    document.getElementById("domStrengths").value = item.strengths || "";
+    document.getElementById("domChallenges").value = item.challenges || "";
+    document.getElementById("domObs").value = item.observations || "";
+    document.getElementById("domStrat").value = item.strategies || "";
+    document.getElementById("domRec").value = item.recommendations || "";
+  }
+
+  document.getElementById("domainSubTabs").addEventListener("click", function (e) {
+    const btn = e.target.closest("[data-domain]");
+    if (!btn) return;
+    document.querySelectorAll("#domainSubTabs .tab-btn").forEach(function (b) { b.classList.toggle("active", b === btn); });
+    fillDomainForm(btn.getAttribute("data-domain"));
+  });
+
+  async function loadProfile() {
+    const period = document.getElementById("periodCompareSelect").value;
+    const res = await VSFApp.apiFetch("/api/students/" + STUDENT_ID + "?period=" + encodeURIComponent(period));
+    const json = await res.json();
+    if (!res.ok) {
+      VSFApp.showAlert("profileAlert", json.message || "Could not load student profile.", "error");
+      return;
+    }
+    const b = json.data;
+    currentBundle = b;
+    const st = b.student;
+    const assessments = b.assessments || [];
+    const completed = assessments.filter(function (a) { return !a.is_draft; });
+    const latestA = completed.length ? completed[completed.length - 1] : null;
+    const pendingRems = (b.reminders || []).filter(function (r) { return r.status === "pending"; });
+
+    // Avatar & Header
+    const av = document.getElementById("stAvatar");
+    if (st.photo_path) {
+      av.innerHTML = '<img src="/static/' + VSFApp.escapeHtml(st.photo_path) + '" alt="Student photo">';
+    } else {
+      av.textContent = (st.student_name || "?").charAt(0).toUpperCase();
+    }
+    document.getElementById("stHeaderName").textContent = st.student_name;
+    document.getElementById("stHeaderMeta").textContent = "Student ID #" + st.student_id + " · Status: " + (st.status || "active").toUpperCase();
+    document.getElementById("metaAgeGender").textContent = (st.age ?? "—") + " yrs · " + (st.gender || "—");
+    document.getElementById("metaParent").textContent = (st.parent_name || "—") + (st.contact ? " (" + st.contact + ")" : "");
+    document.getElementById("metaRegDate").textContent = st.assessment_date || st.created_at || "—";
+    document.getElementById("metaLatestDate").textContent = latestA ? latestA.assessment_date : (st.assessment_date || "—");
+    document.getElementById("metaNextDate").textContent = pendingRems.length ? (pendingRems[0].due_date + " (" + pendingRems[0].reminder_type + ")") : "Not scheduled";
+    document.getElementById("metaTeacher").textContent = st.assigned_teacher_name || "Unassigned";
+    document.getElementById("metaLang").textContent = st.preferred_language || "—";
+    document.getElementById("metaDiag").textContent = st.diagnosis || "—";
+
+    // Tab 1: Overview
+    document.getElementById("overviewBasic").innerHTML = kvBlock([
+      ["Student ID", "#" + st.student_id],
+      ["Date of Birth", st.date_of_birth],
+      ["Informant", st.informant],
+      ["Handedness", st.handedness],
+      ["Bowel & Bladder", st.bowel_bladder],
+      ["Special Requirements", st.special_requirements]
+    ]);
+    document.getElementById("overviewParentMed").innerHTML = kvBlock([
+      ["Parent / Guardian", st.parent_name],
+      ["Relationship", st.parent_relationship],
+      ["Phone", st.contact],
+      ["Email", st.parent_email],
+      ["Address", st.address],
+      ["Medical History", st.medical_history],
+      ["Current Treatment", st.current_treatment || st.treatment_details],
+      ["Medication Info", st.medication_info],
+      ["Previous Therapy", st.previous_therapy_details]
+    ]);
+    document.getElementById("overviewReminders").innerHTML = (b.reminders || []).length
+      ? b.reminders.map(function (r) {
+          return '<div class="list-item"><div><strong>' + VSFApp.escapeHtml(r.message) + '</strong><div style="font-size:12px;color:var(--muted)">Due: ' + VSFApp.escapeHtml(r.due_date) + ' · ' + VSFApp.escapeHtml(r.reminder_type) + '</div></div><span class="badge ' + (r.status === "completed" ? "badge-success" : "badge-warning") + '">' + VSFApp.escapeHtml(r.status) + '</span></div>';
+        }).join("")
+      : '<p class="page-subtitle">No reminders scheduled.</p>';
+
+    // Overview & Tab 2: Student Progress Graphs + Summary
+    renderCharts(b);
+    const imp = b.improvement_summary || {};
+    if (imp.has_comparison) {
+      document.getElementById("progressSummaryBody").innerHTML =
+        '<p style="margin:0 0 12px">Comparing <strong>' + VSFApp.escapeHtml(imp.baseline_date) + '</strong> vs <strong>' + VSFApp.escapeHtml(imp.latest_date) + '</strong>:</p>' +
+        '<div class="table-wrap mb-4"><table class="data-table"><thead><tr><th>Domain</th><th>Previous</th><th>Latest</th><th>Change</th></tr></thead><tbody>' +
+        imp.domains.map(function (d) {
+          const pct = d.percent_change !== null ? (" (" + (d.change > 0 ? "+" : "") + d.percent_change + "%)") : "";
+          return '<tr><td><strong>' + VSFApp.escapeHtml(d.label) + '</strong></td><td>' + d.baseline.toFixed(2) + '</td><td>' + d.latest.toFixed(2) + '</td><td><strong>' + (d.change > 0 ? "+" : "") + d.change.toFixed(2) + pct + '</strong></td></tr>';
+        }).join("") +
+        '</tbody></table></div>' +
+        kvBlock([
+          ["Areas Showing Improvement", (imp.improved_areas || []).join(", ") || "None recorded yet"],
+          ["Areas Requiring Support", (imp.support_areas || []).join(", ") || latestA?.areas_support || "None flagged"],
+          ["Latest Teacher Observations", latestA?.teacher_observations],
+          ["Latest Recommendations", latestA?.recommendations],
+          ["Next Follow-Up Date", pendingRems[0]?.due_date || latestA?.next_assessment_date]
+        ]);
+    } else {
+      document.getElementById("progressSummaryBody").innerHTML =
+        '<div class="alert show alert-info">' + VSFApp.escapeHtml(imp.message || "Sufficient historical data is not available to calculate improvement.") + '</div>' +
+        kvBlock([
+          ["Latest Teacher Observations", latestA?.teacher_observations],
+          ["Latest Recommendations", latestA?.recommendations]
+        ]);
+    }
+
+    // Tab 3: Assessment History
+    document.getElementById("assessHistoryTbody").innerHTML = assessments.length ? assessments.map(function (a) {
+      return '<tr>' +
+        '<td>' + VSFApp.escapeHtml(a.assessment_date) + '</td>' +
+        '<td>' + VSFApp.escapeHtml(a.assessment_period || "—") + '</td>' +
+        '<td>' + VSFApp.escapeHtml(a.communication_score ?? "—") + '</td>' +
+        '<td>' + VSFApp.escapeHtml(a.social_skills_score ?? "—") + '</td>' +
+        '<td>' + VSFApp.escapeHtml(a.learning_score ?? "—") + '</td>' +
+        '<td>' + VSFApp.escapeHtml(a.daily_living_score ?? "—") + '</td>' +
+        '<td>' + VSFApp.escapeHtml(a.ot_score ?? "—") + '</td>' +
+        '<td>' + VSFApp.escapeHtml(a.speech_score ?? "—") + '</td>' +
+        '<td>' + VSFApp.escapeHtml(a.behavioural_score ?? "—") + '</td>' +
+        '<td><strong>' + VSFApp.escapeHtml(a.overall_score ?? "—") + '</strong></td>' +
+        '<td>' + (a.is_draft ? '<span class="badge badge-warning">Draft</span>' : (a.shared_with_parent ? '<span class="badge badge-success">Shared</span>' : '<span class="badge badge-info">Saved</span>')) + '</td>' +
+      '</tr>';
+    }).join("") : '<tr><td colspan="11">No assessments recorded yet.</td></tr>';
+
+    if (currentUser.role !== "parent") {
+      fillDomainForm(activeDomainKey);
+      // Pre-fill full diagnostic therapy, ABA, recommendations & history forms
+      const ot = b.occupational_therapy || {};
+      VSFDiagnostic.fillForm(document.getElementById("otForm"), {
+        generalObservation: ot.general_observation,
+        grossMotorSkills: ot.gross_motor_skills,
+        fineMotorSkills: ot.fine_motor_skills,
+        cognitivePerceptualSocial: ot.cognitive_perceptual_social,
+        seeking: ot.seeking,
+        avoiding: ot.avoiding,
+        sensitivity: ot.sensitivity,
+        registration: ot.registration,
+        generalProcessing: ot.general_processing,
+        auditoryProcessing: ot.auditory_processing,
+        visualProcessing: ot.visual_processing,
+        touchProcessing: ot.touch_processing,
+        movementProcessing: ot.movement_processing,
+        oralBehavioralProcessing: ot.oral_behavioral_processing,
+        playClassification: ot.play_classification,
+        groomingHygiene: ot.grooming_hygiene,
+        eatingFeeding: ot.eating_feeding,
+        bathingToiletingDressing: ot.bathing_toileting_dressing,
+        handEyeCoordination: ot.hand_eye_coordination,
+        selfCareActivities: ot.self_care_activities,
+        dailyLivingActivities: ot.daily_living_activities,
+        functionalIndependence: ot.functional_independence,
+        nextReviewDate: ot.next_review_date,
+        progressScore: ot.progress_score,
+        therapistObservations: ot.therapist_observations,
+        recommendations: ot.recommendations
+      });
+      document.getElementById("otShare").checked = Boolean(ot.shared_with_parent);
+
+      const sp = b.speech_language || {};
+      VSFDiagnostic.fillForm(document.getElementById("speechForm"), Object.assign({}, sp.payload || {}, {
+        communicationSkills: sp.communication_skills || (sp.payload && sp.payload.communicationSkills) || "",
+        speechDevelopment: sp.speech_development || "",
+        languageComprehension: sp.language_comprehension || sp.receptive_age || "",
+        expressiveLanguage: sp.expressive_language || sp.expressive_age || "",
+        vocabulary: sp.vocabulary || "",
+        progressScore: sp.progress_score ?? "",
+        therapistObservations: sp.therapist_observations || "",
+        recommendations: sp.recommendations || "",
+        provisionalDiagnosis: sp.provisional_diagnosis || (sp.payload && sp.payload.provisionalDiagnosis) || ""
+      }));
+      document.getElementById("spShare").checked = Boolean(sp.shared_with_parent);
+
+      const aba = b.aba || {};
+      VSFDiagnostic.fillForm(document.getElementById("abaForm"), Object.assign({}, aba.payload || {}, {
+        identifiedReinforcers: aba.identified_reinforcers || (aba.payload && aba.payload.identifiedReinforcers) || ""
+      }));
+      document.getElementById("abaShare").checked = Boolean(aba.shared_with_parent);
+
+      VSFDiagnostic.fillForm(document.getElementById("recForm"), b.recommendations || {});
+
+      const bt = b.behavioural_therapy || {};
+      document.getElementById("btDate").value = bt.therapy_date || new Date().toISOString().slice(0, 10);
+      document.getElementById("btScore").value = bt.progress_score ?? "";
+      document.getElementById("btSocial").value = bt.social_interaction || "";
+      document.getElementById("btAttn").value = bt.attention_concentration || "";
+      document.getElementById("btEmot").value = bt.emotional_regulation || "";
+      document.getElementById("btChall").value = bt.identified_challenges || "";
+      document.getElementById("btObs").value = bt.behavioural_observations || "";
+      document.getElementById("btStrat").value = bt.strategies_used || "";
+      document.getElementById("btProg").value = bt.progress_observations || "";
+      document.getElementById("btRec").value = bt.recommendations || "";
+      document.getElementById("btShare").checked = Boolean(bt.shared_with_parent);
+
+      const se = b.special_education || {};
+      document.getElementById("seDate").value = se.session_date || new Date().toISOString().slice(0, 10);
+      document.getElementById("seScore").value = se.progress_score ?? "";
+      document.getElementById("seLearn").value = se.learning_abilities || "";
+      document.getElementById("seAcad").value = se.academic_skills || "";
+      document.getElementById("seCog").value = se.cognitive_development || "";
+      document.getElementById("seGoals").value = se.individual_goals || "";
+      document.getElementById("seAct").value = se.activities_completed || "";
+      document.getElementById("seObs").value = se.teacher_observations || "";
+      document.getElementById("seRec").value = se.recommendations || "";
+      document.getElementById("seShare").checked = Boolean(se.shared_with_parent);
+
+      const ch = b.case_history || {};
+      document.getElementById("chPreg").value = ch.pregnancy_health || "";
+      document.getElementById("chPregComp").value = ch.pregnancy_complications || "";
+      document.getElementById("chDeliv").value = ch.delivery_type || "";
+      document.getElementById("chGest").value = ch.gestational_age || "";
+      document.getElementById("chBirthWt").value = ch.birth_weight || "";
+      document.getElementById("chBirthCry").value = ch.birth_cry || "";
+      document.getElementById("chNicu").value = ch.nicu_admission || "";
+      document.getElementById("chPostComp").value = ch.postnatal_complications || "";
+      document.getElementById("fhFather").value = ch.father_name || "";
+      document.getElementById("fhFatherPhone").value = ch.father_phone || "";
+      document.getElementById("fhMother").value = ch.mother_name || "";
+      document.getElementById("fhMotherPhone").value = ch.mother_phone || "";
+      document.getElementById("fhSiblings").value = ch.siblings ?? "";
+      document.getElementById("fhType").value = ch.family_type || "";
+      document.getElementById("fhDetails").value = ch.family_details || "";
+      document.getElementById("mhMedical").value = ch.medical_history || "";
+      document.getElementById("mhSurgical").value = ch.surgical_history || "";
+      document.getElementById("mhCurrent").value = ch.current_medication || "";
+      document.getElementById("mhNotes").value = ch.medical_notes || "";
+
+      const dh = b.developmental_history || {};
+      document.getElementById("dhHead").value = dh.head_control || "";
+      document.getElementById("dhTurn").value = dh.turning_over || "";
+      document.getElementById("dhSit").value = dh.sitting || "";
+      document.getElementById("dhWalk").value = dh.walking || "";
+      document.getElementById("dhBabble").value = dh.babbling || "";
+      document.getElementById("dhWord").value = dh.first_word || "";
+      document.getElementById("dhPhrases").value = dh.phrases || "";
+      document.getElementById("dhSentence").value = dh.first_sentence || "";
+
+      const eh = b.educational_history || {};
+      document.getElementById("ehSchool").value = eh.school_name || "";
+      document.getElementById("ehGrade").value = eh.grade_level || "";
+      document.getElementById("ehMedium").value = eh.learning_medium || "";
+      document.getElementById("ehAttend").value = eh.attendance_pattern || "";
+      document.getElementById("ehStrengths").value = eh.academic_strengths || "";
+      document.getElementById("ehChallenges").value = eh.academic_challenges || "";
+      document.getElementById("ehSupport").value = eh.support_received || "";
+
+      document.getElementById("shParentName").value = st.parent_name || ch.mother_name || ch.father_name || "";
+      document.getElementById("shParentContact").value = st.contact || st.parent_email || ch.mother_phone || ch.father_phone || "";
+      document.getElementById("shConfirmLabel").textContent =
+        "I confirm that I am sharing only " + st.student_name + "'s (ID #" + st.student_id + ") approved progress report with their linked parent/guardian.";
+    }
+
+    // Therapy view summary (shown for parents and staff alike)
+    document.getElementById("therapyViewSummary").innerHTML = kvBlock([
+      ["OT Observations / Recommendations", [b.occupational_therapy?.therapist_observations, b.occupational_therapy?.recommendations].filter(Boolean).join(" — ")],
+      ["Speech Observations / Recommendations", [b.speech_language?.therapist_observations, b.speech_language?.recommendations].filter(Boolean).join(" — ")],
+      ["Behavioural Progress", [b.behavioural_therapy?.progress_observations, b.behavioural_therapy?.recommendations].filter(Boolean).join(" — ")],
+      ["Special Education Progress", [b.special_education?.teacher_observations, b.special_education?.recommendations].filter(Boolean).join(" — ")]
+    ]);
+
+    // Documents list
+    const docs = b.documents || [];
+    document.getElementById("documentsList").innerHTML = docs.length ? docs.map(function (d) {
+      return '<div class="list-item"><div><strong>' + VSFApp.escapeHtml(d.title) + '</strong> <span class="badge badge-muted">' + VSFApp.escapeHtml(d.doc_type) + '</span><div style="font-size:12px;color:var(--muted)">Uploaded ' + VSFApp.escapeHtml(d.uploaded_at) + '</div></div><a href="/static/' + VSFApp.escapeHtml(d.file_path) + '" target="_blank" class="btn btn-outline btn-xs">Open</a></div>';
+    }).join("") : '<p class="page-subtitle">No documents uploaded yet.</p>';
+
+    // Share logs
+    const logs = b.share_logs || [];
+    document.getElementById("shareLogsTbody").innerHTML = logs.length ? logs.map(function (l) {
+      return '<tr><td>' + VSFApp.escapeHtml(l.shared_at) + '</td><td>' + VSFApp.escapeHtml(l.shared_by) + '</td><td>' + VSFApp.escapeHtml((l.recipient_name || "") + " (" + (l.recipient_contact || "") + ")") + '</td><td>' + VSFApp.escapeHtml(l.channel) + '</td><td>' + VSFApp.escapeHtml(l.report_summary || "—") + '</td></tr>';
+    }).join("") : '<tr><td colspan="5">No reports shared yet.</td></tr>';
+  }
+
+  document.getElementById("periodCompareSelect").addEventListener("change", loadProfile);
+
+  // Periodic Assessment submit / draft
+  async function savePeriodicAssessment(isDraft) {
+    const res = await VSFApp.apiFetch("/api/students/" + STUDENT_ID + "/assessments", {
+      method: "POST",
+      body: JSON.stringify({
+        assessment_date: document.getElementById("paDate").value,
+        assessment_period: document.getElementById("paPeriod").value,
+        next_assessment_date: document.getElementById("paNextDate").value || null,
+        communication_score: document.getElementById("paComm").value,
+        social_skills_score: document.getElementById("paSocial").value,
+        learning_score: document.getElementById("paLearn").value,
+        daily_living_score: document.getElementById("paDaily").value,
+        ot_score: document.getElementById("paOt").value,
+        speech_score: document.getElementById("paSpeech").value,
+        behavioural_score: document.getElementById("paBehav").value,
+        areas_support: document.getElementById("paSupport").value.trim(),
+        teacher_observations: document.getElementById("paObs").value.trim(),
+        recommendations: document.getElementById("paRec").value.trim(),
+        shared_with_parent: document.getElementById("paShareParent").checked,
+        is_draft: isDraft
+      })
+    });
+    const d = await res.json();
+    if (!res.ok) return VSFApp.showAlert("profileAlert", d.message || "Error saving assessment.", "error");
+    VSFApp.showAlert("profileAlert", isDraft ? "Assessment saved as draft." : "Assessment saved & reminders updated.", "success");
+    await loadProfile();
+  }
+  document.getElementById("periodicAssessForm").addEventListener("submit", function (e) { e.preventDefault(); savePeriodicAssessment(false); });
+  document.getElementById("paDraftBtn").addEventListener("click", function () { savePeriodicAssessment(true); });
+
+  // Domain assessment save / draft
+  async function saveDomain(isDraft) {
+    const res = await VSFApp.apiFetch("/api/students/" + STUDENT_ID + "/domain-assessment", {
+      method: "POST",
+      body: JSON.stringify({
+        domainKey: activeDomainKey,
+        assessmentDate: document.getElementById("domDate").value,
+        score: document.getElementById("domScore").value,
+        strengths: document.getElementById("domStrengths").value,
+        challenges: document.getElementById("domChallenges").value,
+        observations: document.getElementById("domObs").value,
+        strategies: document.getElementById("domStrat").value,
+        recommendations: document.getElementById("domRec").value,
+        is_draft: isDraft
+      })
+    });
+    const d = await res.json();
+    if (!res.ok) return VSFApp.showAlert("profileAlert", d.message || "Could not save domain assessment.", "error");
+    VSFApp.showAlert("profileAlert", d.message, "success");
+    await loadProfile();
+  }
+  document.getElementById("domainForm").addEventListener("submit", function (e) { e.preventDefault(); saveDomain(false); });
+  document.getElementById("domDraftBtn").addEventListener("click", function () { saveDomain(true); });
+
+  // Therapy saves
+  async function postModule(path, body, msg) {
+    const res = await VSFApp.apiFetch(path, { method: "POST", body: JSON.stringify(body) });
+    const d = await res.json();
+    if (!res.ok) return VSFApp.showAlert("profileAlert", d.message || "Save failed.", "error");
+    VSFApp.showAlert("profileAlert", msg || d.message, "success");
+    await loadProfile();
+  }
+
+  function otPayload(isDraft) {
+    const p = VSFDiagnostic.collectForm(document.getElementById("otForm"));
+    p.shared_with_parent = document.getElementById("otShare").checked;
+    p.is_draft = isDraft;
+    return p;
+  }
+  document.getElementById("otForm").addEventListener("submit", function (e) { e.preventDefault(); postModule("/api/students/" + STUDENT_ID + "/therapy/occupational", otPayload(false)); });
+  document.getElementById("otDraftBtn").addEventListener("click", function () { postModule("/api/students/" + STUDENT_ID + "/therapy/occupational", otPayload(true), "OT saved as draft."); });
+
+  function speechPayload(isDraft) {
+    const p = VSFDiagnostic.collectForm(document.getElementById("speechForm"));
+    p.shared_with_parent = document.getElementById("spShare").checked;
+    p.is_draft = isDraft;
+    return p;
+  }
+  document.getElementById("speechForm").addEventListener("submit", function (e) { e.preventDefault(); postModule("/api/students/" + STUDENT_ID + "/therapy/speech", speechPayload(false)); });
+  document.getElementById("spDraftBtn").addEventListener("click", function () { postModule("/api/students/" + STUDENT_ID + "/therapy/speech", speechPayload(true), "Speech saved as draft."); });
+
+  function abaPayload(isDraft) {
+    const p = VSFDiagnostic.collectForm(document.getElementById("abaForm"));
+    p.shared_with_parent = document.getElementById("abaShare").checked;
+    p.is_draft = isDraft;
+    return p;
+  }
+  document.getElementById("abaForm").addEventListener("submit", function (e) { e.preventDefault(); postModule("/api/students/" + STUDENT_ID + "/therapy/aba", abaPayload(false)); });
+  document.getElementById("abaDraftBtn").addEventListener("click", function () { postModule("/api/students/" + STUDENT_ID + "/therapy/aba", abaPayload(true), "ABA saved as draft."); });
+
+  document.getElementById("recForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    const p = VSFDiagnostic.collectForm(document.getElementById("recForm"));
+    p.is_draft = false;
+    postModule("/api/students/" + STUDENT_ID + "/recommendations", p);
+  });
+  document.getElementById("recDraftBtn").addEventListener("click", function () {
+    const p = VSFDiagnostic.collectForm(document.getElementById("recForm"));
+    p.is_draft = true;
+    postModule("/api/students/" + STUDENT_ID + "/recommendations", p, "Recommendations saved as draft.");
+  });
+
+  function behavPayload(isDraft) {
+    return {
+      therapyDate: document.getElementById("btDate").value,
+      progressScore: document.getElementById("btScore").value,
+      socialInteraction: document.getElementById("btSocial").value,
+      attentionConcentration: document.getElementById("btAttn").value,
+      emotionalRegulation: document.getElementById("btEmot").value,
+      identifiedChallenges: document.getElementById("btChall").value,
+      behaviouralObservations: document.getElementById("btObs").value,
+      strategiesUsed: document.getElementById("btStrat").value,
+      progressObservations: document.getElementById("btProg").value,
+      recommendations: document.getElementById("btRec").value,
+      shared_with_parent: document.getElementById("btShare").checked,
+      is_draft: isDraft
+    };
+  }
+  document.getElementById("behavForm").addEventListener("submit", function (e) { e.preventDefault(); postModule("/api/students/" + STUDENT_ID + "/therapy/behavioural", behavPayload(false)); });
+  document.getElementById("btDraftBtn").addEventListener("click", function () { postModule("/api/students/" + STUDENT_ID + "/therapy/behavioural", behavPayload(true), "Behavioural therapy saved as draft."); });
+
+  function spedPayload(isDraft) {
+    return {
+      sessionDate: document.getElementById("seDate").value,
+      progressScore: document.getElementById("seScore").value,
+      learningAbilities: document.getElementById("seLearn").value,
+      academicSkills: document.getElementById("seAcad").value,
+      cognitiveDevelopment: document.getElementById("seCog").value,
+      individualGoals: document.getElementById("seGoals").value,
+      activitiesCompleted: document.getElementById("seAct").value,
+      teacherObservations: document.getElementById("seObs").value,
+      recommendations: document.getElementById("seRec").value,
+      shared_with_parent: document.getElementById("seShare").checked,
+      is_draft: isDraft
+    };
+  }
+  document.getElementById("spedForm").addEventListener("submit", function (e) { e.preventDefault(); postModule("/api/students/" + STUDENT_ID + "/therapy/special_education", spedPayload(false)); });
+  document.getElementById("seDraftBtn").addEventListener("click", function () { postModule("/api/students/" + STUDENT_ID + "/therapy/special_education", spedPayload(true), "Special education saved as draft."); });
+
+  // History saves
+  document.querySelectorAll("[data-save-case]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const isDraft = btn.getAttribute("data-save-case") === "draft";
+      postModule("/api/students/" + STUDENT_ID + "/history/case", {
+        pregnancyHealth: document.getElementById("chPreg").value,
+        pregnancyComplications: document.getElementById("chPregComp").value,
+        deliveryType: document.getElementById("chDeliv").value,
+        gestationalAge: document.getElementById("chGest").value,
+        birthWeight: document.getElementById("chBirthWt").value,
+        birthCry: document.getElementById("chBirthCry").value,
+        nicuAdmission: document.getElementById("chNicu").value,
+        postnatalComplications: document.getElementById("chPostComp").value,
+        fatherName: document.getElementById("fhFather").value,
+        fatherPhone: document.getElementById("fhFatherPhone").value,
+        motherName: document.getElementById("fhMother").value,
+        motherPhone: document.getElementById("fhMotherPhone").value,
+        siblings: document.getElementById("fhSiblings").value,
+        familyType: document.getElementById("fhType").value,
+        familyDetails: document.getElementById("fhDetails").value,
+        medicalHistory: document.getElementById("mhMedical").value,
+        surgicalHistory: document.getElementById("mhSurgical").value,
+        currentMedication: document.getElementById("mhCurrent").value,
+        medicalNotes: document.getElementById("mhNotes").value,
+        is_draft: isDraft
+      }, isDraft ? "History saved as draft." : "History saved successfully.");
+    });
+  });
+
+  function devPayload(isDraft) {
+    return {
+      headControl: document.getElementById("dhHead").value,
+      turningOver: document.getElementById("dhTurn").value,
+      sitting: document.getElementById("dhSit").value,
+      walking: document.getElementById("dhWalk").value,
+      babbling: document.getElementById("dhBabble").value,
+      firstWord: document.getElementById("dhWord").value,
+      phrases: document.getElementById("dhPhrases").value,
+      firstSentence: document.getElementById("dhSentence").value,
+      is_draft: isDraft
+    };
+  }
+  document.getElementById("devHistForm").addEventListener("submit", function (e) { e.preventDefault(); postModule("/api/students/" + STUDENT_ID + "/history/developmental", devPayload(false)); });
+  document.getElementById("dhDraftBtn").addEventListener("click", function () { postModule("/api/students/" + STUDENT_ID + "/history/developmental", devPayload(true), "Developmental history saved as draft."); });
+
+  function eduPayload(isDraft) {
+    return {
+      schoolName: document.getElementById("ehSchool").value,
+      gradeLevel: document.getElementById("ehGrade").value,
+      learningMedium: document.getElementById("ehMedium").value,
+      attendancePattern: document.getElementById("ehAttend").value,
+      academicStrengths: document.getElementById("ehStrengths").value,
+      academicChallenges: document.getElementById("ehChallenges").value,
+      supportReceived: document.getElementById("ehSupport").value,
+      is_draft: isDraft
+    };
+  }
+  document.getElementById("eduHistForm").addEventListener("submit", function (e) { e.preventDefault(); postModule("/api/students/" + STUDENT_ID + "/history/educational", eduPayload(false)); });
+  document.getElementById("ehDraftBtn").addEventListener("click", function () { postModule("/api/students/" + STUDENT_ID + "/history/educational", eduPayload(true), "Educational history saved as draft."); });
+
+  // PDF Download / Print
+  async function handlePdf(inline) {
+    try {
+      const f = await VSFApp.downloadPdf(STUDENT_ID, inline);
+      if (inline) {
+        const url = URL.createObjectURL(f.blob);
+        window.open(url, "_blank", "noopener");
+      } else {
+        VSFApp.triggerDownload(f.blob, f.filename);
+      }
+    } catch (err) {
+      VSFApp.showAlert("profileAlert", err.message, "error");
+    }
+  }
+  document.getElementById("downloadPdfBtn").addEventListener("click", function () { handlePdf(false); });
+  document.getElementById("repDownloadBtn").addEventListener("click", function () { handlePdf(false); });
+  document.getElementById("printPdfBtn").addEventListener("click", function () { handlePdf(true); });
+  document.getElementById("repPrintBtn").addEventListener("click", function () { handlePdf(true); });
+
+  // Document upload
+  document.getElementById("docUploadForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const fd = new FormData();
+    fd.append("title", document.getElementById("docTitle").value.trim());
+    fd.append("doc_type", document.getElementById("docType").value);
+    fd.append("shared_with_parent", document.getElementById("docShare").checked ? "1" : "0");
+    fd.append("file", document.getElementById("docFile").files[0]);
+    const res = await VSFApp.apiFetch("/api/students/" + STUDENT_ID + "/documents", { method: "POST", body: fd });
+    const d = await res.json();
+    if (!res.ok) return VSFApp.showAlert("profileAlert", d.message || "Upload failed.", "error");
+    e.target.reset();
+    VSFApp.showAlert("profileAlert", "Document uploaded.", "success");
+    await loadProfile();
+  });
+
+  // Share Progress with Parent
+  async function submitShare(channel) {
+    if (!document.getElementById("shConfirm").checked) {
+      VSFApp.showAlert("profileAlert", "Please check the confirmation box before sharing.", "error");
+      return;
+    }
+    const sections = Array.from(document.querySelectorAll(".sh-sec:checked")).map(function (c) { return c.value; });
+    const res = await VSFApp.apiFetch("/api/students/" + STUDENT_ID + "/share-progress", {
+      method: "POST",
+      body: JSON.stringify({
+        confirmed: true,
+        expected_student_id: STUDENT_ID,
+        recipient_name: document.getElementById("shParentName").value.trim(),
+        recipient_contact: document.getElementById("shParentContact").value.trim(),
+        summary: document.getElementById("shSummary").value.trim(),
+        sections: sections,
+        channel: channel
+      })
+    });
+    const d = await res.json();
+    if (!res.ok) return VSFApp.showAlert("profileAlert", d.message || "Share failed.", "error");
+    VSFApp.showAlert("profileAlert", d.message, "success");
+    await loadProfile();
+
+    if (channel === "device_share") {
+      const f = await VSFApp.downloadPdf(STUDENT_ID, false);
+      const pdfFile = new File([f.blob], f.filename, { type: "application/pdf" });
+      if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+        await navigator.share({ title: "Vikasam Seva Foundation Report", files: [pdfFile] });
+      } else {
+        VSFApp.triggerDownload(f.blob, f.filename);
+      }
+    }
+  }
+  document.getElementById("shareProgressForm").addEventListener("submit", function (e) { e.preventDefault(); submitShare("parent_portal"); });
+  document.getElementById("shDeviceBtn").addEventListener("click", function () { submitShare("device_share"); });
+
+  (async function init() {
+    VSFApp.wireShellControls();
+    currentUser = await VSFApp.requireAuth();
+    if (!currentUser) return;
+    VSFApp.buildShell("/students", currentUser);
+
+    if (currentUser.role === "parent") {
+      document.querySelectorAll(".staff-only").forEach(function (el) { el.style.display = "none"; });
+    } else {
+      document.getElementById("paDate").value = new Date().toISOString().slice(0, 10);
+      document.getElementById("staffQuickActions").innerHTML =
+        '<button type="button" class="btn btn-gold btn-sm" id="jumpShareBtn">Share Progress with Parent</button>';
+      document.getElementById("jumpShareBtn").addEventListener("click", function () {
+        switchTab("#profileTabs", ".tab-panel", "data-ptab", "tabShared");
+      });
+    }
+
+    await loadProfile();
+  })();
+})();
+</script>
+{% endblock %}

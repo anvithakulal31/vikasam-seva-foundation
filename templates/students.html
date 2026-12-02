@@ -1,0 +1,507 @@
+{% extends "base.html" %}
+{% block title %}Students{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2 class="page-title" id="studentsHeading">Student Directory</h2>
+    <p class="page-subtitle" id="studentsSubheading">View registered students, manage records, and open individual progress profiles.</p>
+  </div>
+  <div class="btn-row" id="studentsTopActions"></div>
+</div>
+
+<div id="studentsAlert" class="alert" role="status"></div>
+
+<!-- ADD / EDIT STUDENT REGISTRATION FORM -->
+<section class="card mb-4" id="studentFormCard" style="display:none">
+  <div class="card-header">
+    <h3 class="card-title" id="formCardTitle">Register New Student</h3>
+    <button type="button" class="btn btn-outline btn-xs" id="cancelFormBtn">Cancel</button>
+  </div>
+
+  <form id="studentRegForm">
+    <input type="hidden" id="editStudentId">
+
+    <div class="form-section-title">A. Basic Information</div>
+    <div class="form-grid-3">
+      <div class="field">
+        <label for="stIdDisplay">Student ID</label>
+        <input type="text" id="stIdDisplay" value="Auto-generated on save" readonly>
+      </div>
+      <div class="field">
+        <label for="stName">Student Name *</label>
+        <input type="text" id="stName" placeholder="Full name" required>
+      </div>
+      <div class="field">
+        <label for="stDob">Date of Birth *</label>
+        <input type="date" id="stDob" required>
+      </div>
+      <div class="field">
+        <label for="stAge">Age (Auto-calculated)</label>
+        <input type="number" id="stAge" min="0" max="120" required>
+      </div>
+      <div class="field">
+        <label for="stGender">Gender *</label>
+        <select id="stGender" required>
+          <option value="">Select gender</option>
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="stPhoto">Photograph (Optional)</label>
+        <input type="file" id="stPhoto" accept="image/png,image/jpeg,image/webp">
+      </div>
+    </div>
+
+    <div class="form-section-title">B. Parent &amp; Guardian Information</div>
+    <div class="form-grid-3">
+      <div class="field">
+        <label for="stParentName">Parent / Guardian Name</label>
+        <input type="text" id="stParentName" placeholder="Parent or guardian name">
+      </div>
+      <div class="field">
+        <label for="stContact">Contact Number</label>
+        <input type="tel" id="stContact" maxlength="15" placeholder="Phone number">
+      </div>
+      <div class="field">
+        <label for="stParentEmail">Parent Email</label>
+        <input type="email" id="stParentEmail" placeholder="parent@example.com">
+      </div>
+      <div class="field">
+        <label for="stRelationship">Relationship with Student</label>
+        <select id="stRelationship">
+          <option value="">Select relationship</option>
+          <option value="Mother">Mother</option>
+          <option value="Father">Father</option>
+          <option value="Guardian">Guardian</option>
+          <option value="Grandparent">Grandparent</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="field" style="grid-column:span 2">
+        <label for="stAddress">Residential Address</label>
+        <input type="text" id="stAddress" placeholder="Full residential address">
+      </div>
+    </div>
+
+    <div class="form-section-title">C. General Clinical Information</div>
+    <div class="form-grid-3">
+      <div class="field">
+        <label for="stDiagnosis">Diagnosis</label>
+        <input type="text" id="stDiagnosis" placeholder="Diagnosis / impression">
+      </div>
+      <div class="field">
+        <label for="stAssessmentDate">Assessment Date</label>
+        <input type="date" id="stAssessmentDate">
+      </div>
+      <div class="field">
+        <label for="stLanguage">Preferred Language</label>
+        <select id="stLanguage">
+          <option value="">Select language</option>
+          <option value="Kannada">Kannada</option>
+          <option value="English">English</option>
+          <option value="Hindi">Hindi</option>
+          <option value="Tulu">Tulu</option>
+          <option value="Konkani">Konkani</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="stInformant">Informant</label>
+        <select id="stInformant">
+          <option value="">Select informant</option>
+          <option value="Mother">Mother</option>
+          <option value="Father">Father</option>
+          <option value="Guardian">Guardian</option>
+          <option value="Grandparent">Grandparent</option>
+          <option value="Teacher">Teacher</option>
+          <option value="Caregiver">Caregiver</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="stHandedness">Handedness</label>
+        <select id="stHandedness">
+          <option value="">Select handedness</option>
+          <option value="Right-handed">Right-handed</option>
+          <option value="Left-handed">Left-handed</option>
+          <option value="Both hands">Both hands</option>
+          <option value="Not sure">Not sure</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="stBowel">Bowel &amp; Bladder Information</label>
+        <select id="stBowel">
+          <option value="">Select status</option>
+          <option value="Achieved">Achieved</option>
+          <option value="Partially achieved">Partially achieved</option>
+          <option value="In progress">In progress</option>
+          <option value="Not achieved">Not achieved</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-section-title">D. Medical &amp; Treatment Information</div>
+    <div class="form-grid">
+      <div class="field">
+        <label for="stMedicalHistory">Medical History</label>
+        <textarea id="stMedicalHistory" rows="2" placeholder="Relevant medical history"></textarea>
+      </div>
+      <div class="field">
+        <label for="stCurrentTreatment">Current Treatment</label>
+        <textarea id="stCurrentTreatment" rows="2" placeholder="Ongoing therapy or clinical treatment"></textarea>
+      </div>
+      <div class="field">
+        <label for="stMedication">Medication Information (if provided by guardian)</label>
+        <textarea id="stMedication" rows="2" placeholder="Medication details if applicable"></textarea>
+      </div>
+      <div class="field">
+        <label for="stPrevTherapy">Previous Therapy Details</label>
+        <textarea id="stPrevTherapy" rows="2" placeholder="Earlier therapy interventions"></textarea>
+      </div>
+      <div class="field col-span-full">
+        <label for="stSpecialReq">Special Requirements / Support Needs</label>
+        <textarea id="stSpecialReq" rows="2" placeholder="Sensory, dietary, communication, or classroom accommodations"></textarea>
+      </div>
+    </div>
+
+    <div class="btn-row end mt-4">
+      <button type="button" class="btn btn-outline" id="cancelFormBtn2">Cancel</button>
+      <button type="button" class="btn btn-secondary" id="saveDraftBtn">Save as Draft</button>
+      <button type="button" class="btn btn-accent" id="saveOnlyBtn">Save</button>
+      <button type="submit" class="btn btn-primary">Save &amp; Next: Case History</button>
+    </div>
+  </form>
+</section>
+
+<!-- STUDENT TABLE -->
+<section class="card">
+  <div class="card-header">
+    <input type="search" id="searchStudents" placeholder="Search by Student Name, ID, Parent Name, or Contact..." style="max-width:380px">
+    <button type="button" class="btn btn-outline btn-sm" id="refreshStudentsBtn">Refresh</button>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>S. No.</th>
+          <th>Student ID</th>
+          <th>Student Name</th>
+          <th>Age</th>
+          <th>Gender</th>
+          <th>Parent Name</th>
+          <th>Contact Number</th>
+          <th>Latest Assessment</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="studentsTbody">
+        <tr><td colspan="10">Loading student records...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- DELETE CONFIRMATION MODAL -->
+<div class="modal-backdrop" id="deleteModal" role="dialog" aria-modal="true">
+  <div class="modal-card compact">
+    <div class="modal-head">
+      <div>
+        <h3 style="margin:0;color:var(--danger)">Delete Student Record</h3>
+        <div id="deleteTargetName" style="font-size:12.5px;color:var(--muted);margin-top:3px"></div>
+      </div>
+      <button type="button" class="modal-close" id="closeDeleteModal">&times;</button>
+    </div>
+    <div class="alert show alert-error" style="margin-bottom:10px">
+      Are you sure you want to delete this student record?
+    </div>
+    <p style="font-size:13px;color:var(--muted);margin:0">
+      The student will be safely archived and removed from the active list. Serial numbers will be recalculated continuously while preserving permanent Student IDs.
+    </p>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-outline" id="cancelDeleteBtn">Cancel</button>
+      <button type="button" class="btn btn-danger" id="confirmDeleteBtn">Confirm Delete</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  "use strict";
+  let currentUser = null;
+  let allStudents = [];
+  let pendingDeleteId = null;
+
+  function calcAge(dobStr) {
+    if (!dobStr) return "";
+    const dob = new Date(dobStr);
+    if (isNaN(dob.getTime())) return "";
+    const today = new Date();
+    let age = today.getFullYear() - dob.getFullYear();
+    const m = today.getMonth() - dob.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--;
+    return Math.max(0, age);
+  }
+
+  document.getElementById("stDob").addEventListener("change", function () {
+    const a = calcAge(this.value);
+    if (a !== "") document.getElementById("stAge").value = a;
+  });
+
+  function openForm(student) {
+    const card = document.getElementById("studentFormCard");
+    const form = document.getElementById("studentRegForm");
+    form.reset();
+    VSFApp.hideAlert("studentsAlert");
+
+    if (student) {
+      document.getElementById("formCardTitle").textContent = "Edit Student Information (ID #" + student.student_id + ")";
+      document.getElementById("editStudentId").value = student.student_id;
+      document.getElementById("stIdDisplay").value = "ID #" + student.student_id;
+      document.getElementById("stName").value = student.student_name || "";
+      document.getElementById("stDob").value = student.date_of_birth || "";
+      document.getElementById("stAge").value = student.age ?? "";
+      document.getElementById("stGender").value = student.gender || "";
+      document.getElementById("stParentName").value = student.parent_name || "";
+      document.getElementById("stContact").value = student.contact || "";
+      document.getElementById("stParentEmail").value = student.parent_email || "";
+      document.getElementById("stRelationship").value = student.parent_relationship || "";
+      document.getElementById("stAddress").value = student.address || "";
+      document.getElementById("stDiagnosis").value = student.diagnosis || "";
+      document.getElementById("stAssessmentDate").value = student.assessment_date || "";
+      document.getElementById("stLanguage").value = student.preferred_language || "";
+      document.getElementById("stInformant").value = student.informant || "";
+      document.getElementById("stHandedness").value = student.handedness || "";
+      document.getElementById("stBowel").value = student.bowel_bladder || "";
+      document.getElementById("stMedicalHistory").value = student.medical_history || "";
+      document.getElementById("stCurrentTreatment").value = student.current_treatment || student.treatment_details || "";
+      document.getElementById("stMedication").value = student.medication_info || "";
+      document.getElementById("stPrevTherapy").value = student.previous_therapy_details || "";
+      document.getElementById("stSpecialReq").value = student.special_requirements || "";
+    } else {
+      document.getElementById("formCardTitle").textContent = "Register New Student";
+      document.getElementById("editStudentId").value = "";
+      document.getElementById("stIdDisplay").value = "Auto-generated on save";
+    }
+    card.style.display = "block";
+    card.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function closeForm() {
+    document.getElementById("studentFormCard").style.display = "none";
+  }
+
+  document.getElementById("cancelFormBtn").addEventListener("click", closeForm);
+  document.getElementById("cancelFormBtn2").addEventListener("click", closeForm);
+
+  async function submitStudent(statusMode, keepOpen) {
+    VSFApp.hideAlert("studentsAlert");
+    const form = document.getElementById("studentRegForm");
+    if (statusMode === "active" && !form.checkValidity()) {
+      form.reportValidity();
+      return;
+    }
+    if (!document.getElementById("stName").value.trim()) {
+      VSFApp.showAlert("studentsAlert", "Student name is required even when saving as draft.", "error");
+      return;
+    }
+
+    const payload = {
+      name: document.getElementById("stName").value.trim(),
+      dob: document.getElementById("stDob").value || null,
+      age: document.getElementById("stAge").value || calcAge(document.getElementById("stDob").value) || 0,
+      gender: document.getElementById("stGender").value,
+      parentName: document.getElementById("stParentName").value.trim(),
+      contact: document.getElementById("stContact").value.trim(),
+      parentEmail: document.getElementById("stParentEmail").value.trim(),
+      parentRelationship: document.getElementById("stRelationship").value,
+      address: document.getElementById("stAddress").value.trim(),
+      diagnosis: document.getElementById("stDiagnosis").value.trim(),
+      assessmentDate: document.getElementById("stAssessmentDate").value || null,
+      preferredLanguage: document.getElementById("stLanguage").value,
+      informant: document.getElementById("stInformant").value,
+      handedness: document.getElementById("stHandedness").value,
+      bowelBladder: document.getElementById("stBowel").value,
+      medicalHistory: document.getElementById("stMedicalHistory").value.trim(),
+      currentTreatment: document.getElementById("stCurrentTreatment").value.trim(),
+      medicationInfo: document.getElementById("stMedication").value.trim(),
+      previousTherapyDetails: document.getElementById("stPrevTherapy").value.trim(),
+      specialRequirements: document.getElementById("stSpecialReq").value.trim(),
+      status: statusMode
+    };
+
+    const editId = document.getElementById("editStudentId").value;
+    const url = editId ? ("/api/students/" + editId) : "/api/students";
+    const method = editId ? "PUT" : "POST";
+
+    const res = await VSFApp.apiFetch(url, { method: method, body: JSON.stringify(payload) });
+    const data = await res.json();
+    if (!res.ok) {
+      VSFApp.showAlert("studentsAlert", data.message || "Could not save student.", "error");
+      return;
+    }
+
+    const sid = data.student_id || editId;
+    const photoInput = document.getElementById("stPhoto");
+    if (photoInput.files && photoInput.files[0]) {
+      const fd = new FormData();
+      fd.append("photo", photoInput.files[0]);
+      await VSFApp.apiFetch("/api/students/" + sid + "/photo", { method: "POST", body: fd });
+    }
+
+    await loadStudents();
+    sessionStorage.setItem("vsf_diag_student_id", String(sid));
+    if (keepOpen === "next_case_history") {
+      window.location.href = "/case-history?student_id=" + sid;
+      return;
+    }
+    if (!keepOpen) {
+      closeForm();
+    } else {
+      document.getElementById("editStudentId").value = sid;
+      document.getElementById("stIdDisplay").value = "ID #" + sid;
+    }
+    VSFApp.showAlert("studentsAlert", statusMode === "draft" ? "Student saved as draft." : "Student record saved successfully (ID #" + sid + ").", "success");
+  }
+
+  document.getElementById("studentRegForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    submitStudent("active", "next_case_history");
+  });
+  document.getElementById("saveOnlyBtn").addEventListener("click", function () {
+    submitStudent("active", true);
+  });
+  document.getElementById("saveDraftBtn").addEventListener("click", function () {
+    submitStudent("draft", true);
+  });
+
+  function renderTable() {
+    const q = (document.getElementById("searchStudents").value || "").trim().toLowerCase();
+    const list = allStudents.filter(function (s) {
+      if (!q) return true;
+      return [s.serial_no, s.student_id, s.student_name, s.parent_name, s.contact].join(" ").toLowerCase().indexOf(q) !== -1;
+    });
+
+    const tb = document.getElementById("studentsTbody");
+    if (!list.length) {
+      tb.innerHTML = '<tr><td colspan="10">No student records found.</td></tr>';
+      return;
+    }
+
+    const isStaff = currentUser.role !== "parent";
+    tb.innerHTML = list.map(function (s) {
+      const statusBadge = s.status === "draft"
+        ? '<span class="badge badge-warning">Draft</span>'
+        : '<span class="badge badge-success">Active</span>';
+
+      const staffBtns = isStaff
+        ? '<button type="button" class="btn btn-outline btn-xs" data-edit="' + s.student_id + '">Edit</button>' +
+          '<button type="button" class="btn btn-danger-soft btn-xs" data-delete="' + s.student_id + '">Delete</button>'
+        : '<button type="button" class="btn btn-outline btn-xs" data-pdf="' + s.student_id + '">Download PDF</button>';
+
+      return '<tr>' +
+        '<td><strong>' + s.serial_no + '</strong></td>' +
+        '<td><span class="badge badge-muted">#' + s.student_id + '</span></td>' +
+        '<td><strong>' + VSFApp.escapeHtml(s.student_name) + '</strong></td>' +
+        '<td>' + VSFApp.escapeHtml(s.age ?? "—") + '</td>' +
+        '<td>' + VSFApp.escapeHtml(s.gender || "—") + '</td>' +
+        '<td>' + VSFApp.escapeHtml(s.parent_name || "—") + '</td>' +
+        '<td>' + VSFApp.escapeHtml(s.contact || "—") + '</td>' +
+        '<td>' + VSFApp.escapeHtml(s.latest_assessment_date || s.assessment_date || "—") + '</td>' +
+        '<td>' + statusBadge + '</td>' +
+        '<td><div class="btn-row" style="gap:6px">' +
+          '<a href="/students/' + s.student_id + '" class="btn btn-primary btn-xs">View Details</a>' +
+          staffBtns +
+        '</div></td>' +
+      '</tr>';
+    }).join("");
+  }
+
+  async function loadStudents() {
+    const res = await VSFApp.apiFetch("/api/students");
+    const data = await res.json();
+    allStudents = data.students || [];
+    renderTable();
+  }
+
+  document.getElementById("searchStudents").addEventListener("input", renderTable);
+  document.getElementById("refreshStudentsBtn").addEventListener("click", loadStudents);
+
+  document.getElementById("studentsTbody").addEventListener("click", function (e) {
+    const editBtn = e.target.closest("[data-edit]");
+    if (editBtn) {
+      const id = Number(editBtn.getAttribute("data-edit"));
+      const st = allStudents.find(function (x) { return x.student_id === id; });
+      if (st) openForm(st);
+      return;
+    }
+    const delBtn = e.target.closest("[data-delete]");
+    if (delBtn) {
+      pendingDeleteId = Number(delBtn.getAttribute("data-delete"));
+      const st = allStudents.find(function (x) { return x.student_id === pendingDeleteId; });
+      document.getElementById("deleteTargetName").textContent = st ? (st.student_name + " (ID #" + st.student_id + ")") : "";
+      document.getElementById("deleteModal").classList.add("open");
+      return;
+    }
+    const pdfBtn = e.target.closest("[data-pdf]");
+    if (pdfBtn) {
+      VSFApp.downloadPdf(pdfBtn.getAttribute("data-pdf"), false)
+        .then(function (f) { VSFApp.triggerDownload(f.blob, f.filename); })
+        .catch(function (err) { VSFApp.showAlert("studentsAlert", err.message, "error"); });
+    }
+  });
+
+  function closeDelModal() {
+    document.getElementById("deleteModal").classList.remove("open");
+    pendingDeleteId = null;
+  }
+  document.getElementById("closeDeleteModal").addEventListener("click", closeDelModal);
+  document.getElementById("cancelDeleteBtn").addEventListener("click", closeDelModal);
+  document.getElementById("confirmDeleteBtn").addEventListener("click", async function () {
+    if (!pendingDeleteId) return;
+    const res = await VSFApp.apiFetch("/api/students/" + pendingDeleteId, { method: "DELETE" });
+    const data = await res.json();
+    closeDelModal();
+    if (!res.ok) {
+      VSFApp.showAlert("studentsAlert", data.message || "Delete failed.", "error");
+      return;
+    }
+    VSFApp.showAlert("studentsAlert", "Student safely archived and serial numbers updated.", "success");
+    await loadStudents();
+  });
+
+  (async function init() {
+    VSFApp.wireShellControls();
+    currentUser = await VSFApp.requireAuth();
+    if (!currentUser) return;
+    VSFApp.buildShell("/students", currentUser);
+
+    if (currentUser.role !== "parent") {
+      document.getElementById("studentsTopActions").innerHTML =
+        '<button type="button" class="btn btn-primary" id="openNewStudentBtn">+ Add Student</button>';
+      document.getElementById("openNewStudentBtn").addEventListener("click", function () { openForm(null); });
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("action") === "new") openForm(null);
+    } else {
+      document.getElementById("studentsHeading").textContent = "My Linked Child";
+      document.getElementById("studentsSubheading").textContent = "View your child's progress profile and download reports.";
+    }
+
+    await loadStudents();
+    if (currentUser.role !== "parent") {
+      const params = new URLSearchParams(window.location.search);
+      const editParam = params.get("edit");
+      if (editParam) {
+        const st = allStudents.find(function (x) { return String(x.student_id) === String(editParam); });
+        if (st) openForm(st);
+      }
+    }
+  })();
+})();
+</script>
+{% endblock %}

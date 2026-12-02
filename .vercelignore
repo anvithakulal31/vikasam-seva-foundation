@@ -1,0 +1,14 @@
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+*.log
+*.sql
+*.zip
+.env
+.env.*
+.git/
+aba-report - Copy.html
+database.py
+developmental-history.html
+style.css

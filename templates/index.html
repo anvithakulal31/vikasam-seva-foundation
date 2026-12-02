@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login &amp; Registration · Vikasam Seva Foundation</title>
+  <link rel="stylesheet" href="/static/css/app.css?v=6">
+</head>
+<body>
+<div class="auth-shell">
+  <div class="auth-brand">
+    <div class="brand-mark">V</div>
+    <div>
+      <h1>Vikasam Seva Foundation</h1>
+      <p>Autism Support &amp; Student Management System</p>
+    </div>
+  </div>
+
+  <!-- LOGIN VIEW -->
+  <section class="auth-card" id="loginCard">
+    <h2 style="margin:0 0 4px;font-size:20px;color:var(--navy)">Sign in</h2>
+    <p class="page-subtitle" style="margin-bottom:18px">Enter your registered email or username to continue.</p>
+
+    <div id="loginAlert" class="alert" role="status"></div>
+
+    <form id="loginForm">
+      <div class="field">
+        <label for="loginIdentifier">Email or Username</label>
+        <input id="loginIdentifier" type="text" placeholder="you@example.org or username" required>
+      </div>
+
+      <div class="field">
+        <label for="loginPassword">Password</label>
+        <div class="password-wrap">
+          <input id="loginPassword" type="password" placeholder="Enter your password" required>
+          <button type="button" class="password-toggle" data-eye="loginPassword">Show</button>
+        </div>
+      </div>
+
+      <div class="btn-row between mb-4">
+        <label class="check-row" style="margin:0;font-weight:500">
+          <input type="checkbox" id="rememberMe">
+          <span>Remember me</span>
+        </label>
+        <button type="button" class="btn-xs btn-outline" id="openForgotBtn">Forgot password?</button>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block">Login</button>
+    </form>
+
+    <div style="text-align:center;margin-top:16px;font-size:13px;color:var(--muted)">
+      New Teacher or Parent?
+      <button type="button" class="btn-xs btn-outline" id="openRegisterBtn" style="margin-left:6px">Create Account</button>
+    </div>
+  </section>
+
+  <!-- REGISTER VIEW -->
+  <section class="auth-card" id="registerCard" style="display:none;width:min(540px,100%)">
+    <h2 style="margin:0 0 4px;font-size:20px;color:var(--navy)">Create Account</h2>
+    <p class="page-subtitle" style="margin-bottom:18px">Register as a Teacher or Parent to access your dashboard.</p>
+
+    <div id="registerAlert" class="alert" role="status"></div>
+
+    <form id="registerForm">
+      <div class="form-grid">
+        <div class="field">
+          <label for="regName">Full Name</label>
+          <input id="regName" type="text" placeholder="Full name" required>
+        </div>
+        <div class="field">
+          <label for="regRole">Role</label>
+          <select id="regRole" required>
+            <option value="parent">Parent</option>
+            <option value="teacher">Teacher</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="regEmail">Email Address</label>
+          <input id="regEmail" type="email" placeholder="you@example.com" required>
+        </div>
+        <div class="field">
+          <label for="regPhone">Phone Number</label>
+          <input id="regPhone" type="tel" maxlength="15" placeholder="10-digit mobile number" required>
+        </div>
+        <div class="field">
+          <label for="regUsername">Username</label>
+          <input id="regUsername" type="text" placeholder="Choose a username" required>
+        </div>
+        <div class="field">
+          <label for="regPassword">Password (min 8 chars)</label>
+          <div class="password-wrap">
+            <input id="regPassword" type="password" minlength="8" placeholder="Create password" required>
+            <button type="button" class="password-toggle" data-eye="regPassword">Show</button>
+          </div>
+        </div>
+        <div class="field col-span-full">
+          <label for="regConfirm">Confirm Password</label>
+          <div class="password-wrap">
+            <input id="regConfirm" type="password" minlength="8" placeholder="Re-enter password" required>
+            <button type="button" class="password-toggle" data-eye="regConfirm">Show</button>
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block mt-4">Register</button>
+    </form>
+
+    <div style="text-align:center;margin-top:16px">
+      <button type="button" class="btn btn-outline btn-sm" data-back-login>Back to Login</button>
+    </div>
+  </section>
+
+  <!-- FORGOT PASSWORD VIEW -->
+  <section class="auth-card" id="forgotCard" style="display:none">
+    <h2 style="margin:0 0 4px;font-size:20px;color:var(--navy)">Reset Password</h2>
+    <p class="page-subtitle" style="margin-bottom:18px">Enter your registered email or username and choose a new password.</p>
+
+    <div id="forgotAlert" class="alert" role="status"></div>
+
+    <form id="forgotForm">
+      <div class="field">
+        <label for="forgotEmail">Registered Email or Username</label>
+        <input id="forgotEmail" type="text" required>
+      </div>
+      <div class="field">
+        <label for="forgotPassword">New Password</label>
+        <div class="password-wrap">
+          <input id="forgotPassword" type="password" minlength="8" required>
+          <button type="button" class="password-toggle" data-eye="forgotPassword">Show</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="forgotConfirm">Confirm New Password</label>
+        <input id="forgotConfirm" type="password" minlength="8" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Save New Password</button>
+    </form>
+
+    <div style="text-align:center;margin-top:16px">
+      <button type="button" class="btn btn-outline btn-sm" data-back-login>Back to Login</button>
+    </div>
+  </section>
+</div>
+
+<script src="/static/js/app.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  if (VSFApp.getToken()) {
+    VSFApp.apiFetch("/api/auth/me", { skipAuthRedirect: true })
+      .then(function (r) { if (r.ok) window.location.href = "/dashboard"; })
+      .catch(function () {});
+  }
+
+  function showCard(id) {
+    ["loginCard", "registerCard", "forgotCard"].forEach(function (cid) {
+      document.getElementById(cid).style.display = cid === id ? "block" : "none";
+    });
+  }
+
+  document.getElementById("openRegisterBtn").addEventListener("click", function () {
+    VSFApp.hideAlert("registerAlert");
+    showCard("registerCard");
+  });
+  document.getElementById("openForgotBtn").addEventListener("click", function () {
+    VSFApp.hideAlert("forgotAlert");
+    showCard("forgotCard");
+  });
+  document.querySelectorAll("[data-back-login]").forEach(function (b) {
+    b.addEventListener("click", function () { showCard("loginCard"); });
+  });
+
+  document.querySelectorAll("[data-eye]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const inp = document.getElementById(btn.getAttribute("data-eye"));
+      inp.type = inp.type === "password" ? "text" : "password";
+      btn.textContent = inp.type === "password" ? "Show" : "Hide";
+    });
+  });
+
+  document.getElementById("loginForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    VSFApp.hideAlert("loginAlert");
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identifier: document.getElementById("loginIdentifier").value.trim(),
+          password: document.getElementById("loginPassword").value,
+          remember: document.getElementById("rememberMe").checked
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        VSFApp.showAlert("loginAlert", data.message || "Login failed.", "error");
+        return;
+      }
+      VSFApp.saveAuth(data.token, data.user, document.getElementById("rememberMe").checked);
+      window.location.href = "/dashboard";
+    } catch (err) {
+      VSFApp.showAlert("loginAlert", "Unable to reach server.", "error");
+    }
+  });
+
+  document.getElementById("registerForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    VSFApp.hideAlert("registerAlert");
+    const pwd = document.getElementById("regPassword").value;
+    const conf = document.getElementById("regConfirm").value;
+    if (pwd !== conf) {
+      VSFApp.showAlert("registerAlert", "Passwords do not match.", "error");
+      return;
+    }
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: document.getElementById("regName").value.trim(),
+          role: document.getElementById("regRole").value,
+          email: document.getElementById("regEmail").value.trim(),
+          phone: document.getElementById("regPhone").value.trim(),
+          username: document.getElementById("regUsername").value.trim(),
+          password: pwd,
+          confirmPassword: conf
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        VSFApp.showAlert("registerAlert", data.message || "Registration failed.", "error");
+        return;
+      }
+      document.getElementById("loginIdentifier").value = document.getElementById("regEmail").value.trim();
+      showCard("loginCard");
+      VSFApp.showAlert("loginAlert", data.message, "success");
+    } catch (err) {
+      VSFApp.showAlert("registerAlert", "Server error during registration.", "error");
+    }
+  });
+
+  document.getElementById("forgotForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    VSFApp.hideAlert("forgotAlert");
+    const pwd = document.getElementById("forgotPassword").value;
+    if (pwd !== document.getElementById("forgotConfirm").value) {
+      VSFApp.showAlert("forgotAlert", "Passwords do not match.", "error");
+      return;
+    }
+    try {
+      const res = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identifier: document.getElementById("forgotEmail").value.trim(),
+          password: pwd
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        VSFApp.showAlert("forgotAlert", data.message || "Reset failed.", "error");
+        return;
+      }
+      showCard("loginCard");
+      VSFApp.showAlert("loginAlert", data.message, "success");
+    } catch (err) {
+      VSFApp.showAlert("forgotAlert", "Server error during password reset.", "error");
+    }
+  });
+})();
+</script>
+</body>
+</html>

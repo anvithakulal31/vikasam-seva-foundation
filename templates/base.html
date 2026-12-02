@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Portal{% endblock %} · Vikasam Seva Foundation</title>
+  <link rel="stylesheet" href="/static/css/app.css?v=6">
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<div class="app-shell">
+  <aside class="sidebar" id="appSidebar" aria-label="Primary Sidebar">
+    <div class="sidebar-top">
+      <div class="brand-mark sm">V</div>
+      <div>
+        <div class="sidebar-portal-title">Care &amp; Support</div>
+        <div class="sidebar-portal-sub">Management Portal</div>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav" id="sidebarNav"></nav>
+
+    <div class="sidebar-footer">
+      <button type="button" class="btn btn-outline btn-block btn-sm" id="logoutBtn">Log out</button>
+    </div>
+  </aside>
+
+  <div class="main-area">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle navigation">&#9776;</button>
+        <h1 class="foundation-heading">Vikasam Seva Foundation</h1>
+      </div>
+      <div class="topbar-right">
+        <div class="user-chip">
+          <span id="topbarUserName">Loading...</span>
+          <span class="role-pill" id="topbarUserRole">—</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="content-wrap">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="app-footer">
+      Autism Support &amp; Student Progress Management System
+    </footer>
+  </div>
+</div>
+
+<script src="/static/js/app.js?v=5"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

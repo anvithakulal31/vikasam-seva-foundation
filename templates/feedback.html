@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block title %}Feedback{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2 class="page-title">Feedback &amp; Communication</h2>
+    <p class="page-subtitle">Submit feedback or questions regarding student progress, therapy updates, and support.</p>
+  </div>
+</div>
+
+<div id="fbAlert" class="alert" role="status"></div>
+
+<section class="grid-sidebar">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Submit Feedback</h3>
+    </div>
+    <form id="fbForm">
+      <div class="form-grid">
+        <div class="field">
+          <label for="fbName">Your Name</label>
+          <input type="text" id="fbName" required>
+        </div>
+        <div class="field">
+          <label for="fbRole">Role</label>
+          <input type="text" id="fbRole" readonly>
+        </div>
+        <div class="field">
+          <label for="fbStudent">Student (Optional / Linked Child)</label>
+          <select id="fbStudent">
+            <option value="">General Feedback</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="fbCategory">Feedback Category</label>
+          <select id="fbCategory" required>
+            <option value="Progress Inquiry">Progress Inquiry</option>
+            <option value="Therapy Support">Therapy Support</option>
+            <option value="Parent Communication">Parent Communication</option>
+            <option value="General">General</option>
+          </select>
+        </div>
+        <div class="field col-span-full">
+          <label for="fbMessage">Feedback Message</label>
+          <textarea id="fbMessage" rows="4" placeholder="Write your feedback or message here..." required></textarea>
+        </div>
+      </div>
+      <div class="btn-row end mt-4">
+        <button type="submit" class="btn btn-primary">Submit Feedback</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title" id="fbListHeading">Feedback History</h3>
+    </div>
+    <div id="fbList">
+      <p class="page-subtitle">Loading feedback...</p>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  "use strict";
+  let currentUser = null;
+
+  async function loadFeedback() {
+    const res = await VSFApp.apiFetch("/api/feedback");
+    const data = await res.json();
+    const list = document.getElementById("fbList");
+    const items = data.feedback || [];
+    if (!items.length) {
+      list.innerHTML = '<p class="page-subtitle">No feedback entries yet.</p>';
+      return;
+    }
+
+    list.innerHTML = items.map(function (f) {
+      const badge = f.status === "resolved"
+        ? '<span class="badge badge-success">Resolved</span>'
+        : f.status === "reviewed"
+          ? '<span class="badge badge-info">Reviewed</span>'
+          : '<span class="badge badge-warning">Open</span>';
+
+      const replyBox = f.admin_reply
+        ? '<div style="margin-top:6px;padding:8px;background:var(--surface-subtle);border-radius:6px;font-size:12.5px"><strong>Admin Reply:</strong> ' + VSFApp.escapeHtml(f.admin_reply) + '</div>'
+        : '';
+
+      const adminControls = (currentUser.role === "admin" || currentUser.role === "teacher")
+        ? '<div class="btn-row mt-4" style="margin-top:8px">' +
+            '<input type="text" placeholder="Write reply..." data-reply-input="' + f.feedback_id + '" style="flex:1;height:32px" value="' + VSFApp.escapeHtml(f.admin_reply || "") + '">' +
+            '<button type="button" class="btn btn-outline btn-xs" data-reply-save="' + f.feedback_id + '">Save Reply</button>' +
+          '</div>'
+        : '';
+
+      return '<div class="list-item" style="flex-direction:column;align-items:stretch">' +
+        '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center">' +
+          '<div><strong>' + VSFApp.escapeHtml(f.sender_name || "User") + '</strong> <span class="badge badge-muted">' + VSFApp.escapeHtml(f.sender_role || "user") + '</span> · <span style="font-size:12px;color:var(--muted)">' + VSFApp.escapeHtml(f.category || "General") + '</span></div>' +
+          badge +
+        '</div>' +
+        '<div style="margin-top:6px">' + VSFApp.escapeHtml(f.feedback_message) + '</div>' +
+        '<div style="font-size:11.5px;color:var(--muted);margin-top:4px">' +
+          (f.student_name ? ("Student: " + VSFApp.escapeHtml(f.student_name) + " · ") : "") +
+          'Date: ' + VSFApp.escapeHtml(f.feedback_date) +
+        '</div>' +
+        replyBox +
+        adminControls +
+      '</div>';
+    }).join("");
+  }
+
+  document.getElementById("fbList").addEventListener("click", async function (e) {
+    const btn = e.target.closest("[data-reply-save]");
+    if (!btn) return;
+    const id = btn.getAttribute("data-reply-save");
+    const inp = document.querySelector('[data-reply-input="' + id + '"]');
+    const res = await VSFApp.apiFetch("/api/feedback/" + id, {
+      method: "PUT",
+      body: JSON.stringify({ status: "resolved", admin_reply: inp.value.trim() })
+    });
+    if (res.ok) {
+      VSFApp.showAlert("fbAlert", "Reply saved.", "success");
+      await loadFeedback();
+    }
+  });
+
+  document.getElementById("fbForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    VSFApp.hideAlert("fbAlert");
+    const res = await VSFApp.apiFetch("/api/feedback", {
+      method: "POST",
+      body: JSON.stringify({
+        sender_name: document.getElementById("fbName").value.trim(),
+        student_id: document.getElementById("fbStudent").value || null,
+        category: document.getElementById("fbCategory").value,
+        feedback_message: document.getElementById("fbMessage").value.trim()
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      VSFApp.showAlert("fbAlert", data.message || "Could not submit feedback.", "error");
+      return;
+    }
+    document.getElementById("fbMessage").value = "";
+    VSFApp.showAlert("fbAlert", "Feedback submitted successfully.", "success");
+    await loadFeedback();
+  });
+
+  (async function init() {
+    VSFApp.wireShellControls();
+    currentUser = await VSFApp.requireAuth();
+    if (!currentUser) return;
+    VSFApp.buildShell("/feedback", currentUser);
+
+    document.getElementById("fbName").value = currentUser.name || "";
+    document.getElementById("fbRole").value = currentUser.role;
+    if (currentUser.role === "admin" || currentUser.role === "teacher") {
+      document.getElementById("fbListHeading").textContent = "Messages & Feedback";
+    }
+
+    const sRes = await VSFApp.apiFetch("/api/students");
+    const sData = await sRes.json();
+    const sel = document.getElementById("fbStudent");
+    (sData.students || []).forEach(function (s) {
+      const opt = document.createElement("option");
+      opt.value = s.student_id;
+      opt.textContent = s.student_name + " (ID #" + s.student_id + ")";
+      sel.appendChild(opt);
+    });
+
+    await loadFeedback();
+  })();
+})();
+</script>
+{% endblock %}

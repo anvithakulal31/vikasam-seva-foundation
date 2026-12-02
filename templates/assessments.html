@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}Assessments &amp; Progress{% endblock %}
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2 class="page-title">Assessments &amp; Progress Comparison</h2>
+    <p class="page-subtitle">Enter periodic student assessments and compare progress across 3-month, 6-month, or custom intervals.</p>
+  </div>
+</div>
+
+<div id="assessAlert" class="alert" role="status"></div>
+
+<section class="card mb-4">
+  <div class="card-header">
+    <h3 class="card-title">Quick Assessment Entry</h3>
+  </div>
+  <form id="quickAssessForm" class="form-grid-3">
+    <div class="field"><label for="qaStudent">Select Student *</label><select id="qaStudent" required></select></div>
+    <div class="field"><label for="qaDate">Assessment Date *</label><input type="date" id="qaDate" required></div>
+    <div class="field">
+      <label for="qaPeriod">Assessment Period</label>
+      <select id="qaPeriod">
+        <option value="Initial">Initial Assessment</option>
+        <option value="3-Month">3-Month Assessment</option>
+        <option value="6-Month">6-Month Assessment</option>
+        <option value="Follow-Up">Later / Follow-Up</option>
+      </select>
+    </div>
+    <div class="field"><label for="qaComm">Communication (0-100)</label><input type="number" id="qaComm" min="0" max="100" step="0.5"></div>
+    <div class="field"><label for="qaSocial">Social Skills (0-100)</label><input type="number" id="qaSocial" min="0" max="100" step="0.5"></div>
+    <div class="field"><label for="qaLearn">Learning Abilities (0-100)</label><input type="number" id="qaLearn" min="0" max="100" step="0.5"></div>
+    <div class="field"><label for="qaDaily">Daily Living Skills (0-100)</label><input type="number" id="qaDaily" min="0" max="100" step="0.5"></div>
+    <div class="field"><label for="qaOt">Occupational Therapy (0-100)</label><input type="number" id="qaOt" min="0" max="100" step="0.5"></div>
+    <div class="field"><label for="qaSpeech">Speech Therapy (0-100)</label><input type="number" id="qaSpeech" min="0" max="100" step="0.5"></div>
+    <div class="field"><label for="qaBehav">Behavioural (0-100)</label><input type="number" id="qaBehav" min="0" max="100" step="0.5"></div>
+    <div class="field"><label for="qaNextDate">Next Follow-Up Date</label><input type="date" id="qaNextDate"></div>
+    <div class="field"><label for="qaSupport">Areas Needing Support</label><input type="text" id="qaSupport"></div>
+    <div class="field col-span-full"><label for="qaObs">Teacher Observations</label><textarea id="qaObs" rows="2"></textarea></div>
+    <div class="field col-span-full"><label for="qaRec">Recommendations</label><textarea id="qaRec" rows="2"></textarea></div>
+    <div class="col-span-full btn-row between">
+      <label class="check-row"><input type="checkbox" id="qaShare"><span>Share with linked parent</span></label>
+      <div class="btn-row">
+        <button type="button" class="btn btn-secondary btn-sm" id="qaDraftBtn">Save as Draft</button>
+        <button type="submit" class="btn btn-primary btn-sm">Submit Assessment</button>
+      </div>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <h3 class="card-title">Student Progress Comparison</h3>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th>Student ID</th><th>Student Name</th><th>Assessments</th><th>Initial Overall</th><th>Latest Overall</th><th>Measured Change</th><th>Latest Date</th><th>Profile</th></tr>
+      </thead>
+      <tbody id="compTbody"></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  "use strict";
+
+  async function loadPage() {
+    const [stRes, prRes] = await Promise.all([
+      VSFApp.apiFetch("/api/students"),
+      VSFApp.apiFetch("/api/progress")
+    ]);
+    const stJson = await stRes.json();
+    const prJson = await prRes.json();
+
+    const sel = document.getElementById("qaStudent");
+    sel.innerHTML = (stJson.students || []).map(function (s) {
+      return '<option value="' + s.student_id + '">' + VSFApp.escapeHtml(s.student_name) + ' (ID #' + s.student_id + ')</option>';
+    }).join("");
+
+    const rows = prJson.students || [];
+    document.getElementById("compTbody").innerHTML = rows.length ? rows.map(function (r) {
+      const ch = r.change === null ? "Insufficient data" : ((r.change > 0 ? "+" : "") + r.change.toFixed(2) + " pts");
+      return '<tr>' +
+        '<td>#' + r.student_id + '</td>' +
+        '<td><strong>' + VSFApp.escapeHtml(r.student_name) + '</strong></td>' +
+        '<td>' + r.assessment_count + '</td>' +
+        '<td>' + (r.initial_score ?? "—") + '</td>' +
+        '<td>' + (r.latest_score ?? "—") + '</td>' +
+        '<td><strong>' + VSFApp.escapeHtml(ch) + '</strong></td>' +
+        '<td>' + VSFApp.escapeHtml(r.latest_assessment_date || "—") + '</td>' +
+        '<td><a href="/students/' + r.student_id + '" class="btn btn-primary btn-xs">Individual Graphs</a></td>' +
+      '</tr>';
+    }).join("") : '<tr><td colspan="8">No student progress records found.</td></tr>';
+  }
+
+  async function save(isDraft) {
+    const sid = document.getElementById("qaStudent").value;
+    const res = await VSFApp.apiFetch("/api/students/" + sid + "/assessments", {
+      method: "POST",
+      body: JSON.stringify({
+        assessment_date: document.getElementById("qaDate").value,
+        assessment_period: document.getElementById("qaPeriod").value,
+        next_assessment_date: document.getElementById("qaNextDate").value || null,
+        communication_score: document.getElementById("qaComm").value,
+        social_skills_score: document.getElementById("qaSocial").value,
+        learning_score: document.getElementById("qaLearn").value,
+        daily_living_score: document.getElementById("qaDaily").value,
+        ot_score: document.getElementById("qaOt").value,
+        speech_score: document.getElementById("qaSpeech").value,
+        behavioural_score: document.getElementById("qaBehav").value,
+        areas_support: document.getElementById("qaSupport").value.trim(),
+        teacher_observations: document.getElementById("qaObs").value.trim(),
+        recommendations: document.getElementById("qaRec").value.trim(),
+        shared_with_parent: document.getElementById("qaShare").checked,
+        is_draft: isDraft
+      })
+    });
+    const d = await res.json();
+    if (!res.ok) return VSFApp.showAlert("assessAlert", d.message || "Error saving assessment.", "error");
+    VSFApp.showAlert("assessAlert", isDraft ? "Draft saved." : "Assessment recorded and student progress updated.", "success");
+    await loadPage();
+  }
+
+  document.getElementById("quickAssessForm").addEventListener("submit", function (e) { e.preventDefault(); save(false); });
+  document.getElementById("qaDraftBtn").addEventListener("click", function () { save(true); });
+
+  (async function init() {
+    VSFApp.wireShellControls();
+    const user = await VSFApp.requireAuth(["admin", "teacher"]);
+    if (!user) return;
+    VSFApp.buildShell("/assessments", user);
+    document.getElementById("qaDate").value = new Date().toISOString().slice(0, 10);
+    await loadPage();
+  })();
+})();
+</script>
+{% endblock %}

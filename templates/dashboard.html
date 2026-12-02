@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2 class="page-title" id="dashHeading">Dashboard</h2>
+    <p class="page-subtitle" id="dashSubheading">Live overview of students, assessments, and progress.</p>
+  </div>
+  <div class="btn-row" id="dashActions"></div>
+</div>
+
+<div id="dashAlert" class="alert" role="status"></div>
+
+<!-- 6 KPI Cards -->
+<section class="kpi-grid" id="kpiGrid">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Students</div>
+    <div class="kpi-value" id="kpiStudents">—</div>
+    <div class="kpi-note">Active in MySQL</div>
+  </div>
+  <div class="kpi-card" id="kpiTeachersCard">
+    <div class="kpi-label">Total Teachers</div>
+    <div class="kpi-value" id="kpiTeachers">—</div>
+    <div class="kpi-note">Active staff</div>
+  </div>
+  <div class="kpi-card" id="kpiParentsCard">
+    <div class="kpi-label">Total Parents</div>
+    <div class="kpi-value" id="kpiParents">—</div>
+    <div class="kpi-note">Registered accounts</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Assessments</div>
+    <div class="kpi-value" id="kpiAssessments">—</div>
+    <div class="kpi-note">Completed records</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Needing Review</div>
+    <div class="kpi-value" id="kpiReviews">—</div>
+    <div class="kpi-note">Overdue / due today</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Improvement Rate</div>
+    <div class="kpi-value" id="kpiRate">—</div>
+    <div class="kpi-note" id="kpiRecentUpdates">Based on 2+ assessments</div>
+  </div>
+</section>
+
+<!-- Charts Row -->
+<section class="grid-sidebar mb-4">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Monthly Assessments Recorded</h3>
+    </div>
+    <div class="chart-box">
+      <canvas id="monthlyChart"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Improvement Statistics</h3>
+    </div>
+    <div class="chart-box">
+      <canvas id="improvementChart"></canvas>
+    </div>
+  </div>
+</section>
+
+<!-- Student Progress Overview Chart + Reminders -->
+<section class="grid-2 mb-4">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Student Progress Overview (Initial vs Latest)</h3>
+      <a href="/students" class="btn btn-outline btn-xs">View All</a>
+    </div>
+    <div class="chart-box-sm">
+      <canvas id="overviewChart"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Assessment Reminders &amp; Notifications</h3>
+      <a href="/notifications" class="btn btn-outline btn-xs">Manage</a>
+    </div>
+    <div id="remindersList">
+      <p class="page-subtitle">Loading reminders...</p>
+    </div>
+  </div>
+</section>
+
+<!-- Recently Added Students & Recent Activities -->
+<section class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title" id="recentStudentsTitle">Recently Added Students</h3>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Age / Gender</th>
+            <th>Profile</th>
+          </tr>
+        </thead>
+        <tbody id="recentStudentsBody">
+          <tr><td colspan="4">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Recent Student Activities</h3>
+    </div>
+    <div id="activitiesList">
+      <p class="page-subtitle">Loading recent updates...</p>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  "use strict";
+  let charts = [];
+
+  function destroyCharts() {
+    charts.forEach(function (c) { if (c) c.destroy(); });
+    charts = [];
+  }
+
+  async function loadDashboard(user) {
+    const res = await VSFApp.apiFetch("/api/dashboard");
+    const data = await res.json();
+    if (!res.ok) {
+      VSFApp.showAlert("dashAlert", data.message || "Failed to load dashboard.", "error");
+      return;
+    }
+
+    const role = data.role;
+    if (role === "admin") {
+      document.getElementById("dashHeading").textContent = "Admin Dashboard";
+      document.getElementById("dashActions").innerHTML =
+        '<a href="/students?action=new" class="btn btn-primary">+ Add Student</a>' +
+        '<a href="/admin-management" class="btn btn-outline">Manage Users</a>';
+    } else if (role === "teacher") {
+      document.getElementById("dashHeading").textContent = "Teacher Dashboard";
+      document.getElementById("dashActions").innerHTML =
+        '<a href="/students?action=new" class="btn btn-primary">+ Add Student</a>' +
+        '<a href="/assessments" class="btn btn-outline">Enter Assessment</a>';
+    } else {
+      document.getElementById("dashHeading").textContent = "Parent Dashboard";
+      document.getElementById("dashSubheading").textContent = "Track your linked child's shared progress, therapy updates, and upcoming reminders.";
+      document.getElementById("dashActions").innerHTML =
+        '<a href="/students" class="btn btn-primary">View My Child Profile</a>' +
+        '<a href="/feedback" class="btn btn-outline">Send Feedback</a>';
+      document.getElementById("kpiTeachersCard").style.display = "none";
+      document.getElementById("kpiParentsCard").style.display = "none";
+      document.getElementById("recentStudentsTitle").textContent = "Linked Children";
+    }
+
+    const cards = data.cards;
+    document.getElementById("kpiStudents").textContent = cards.total_students;
+    document.getElementById("kpiTeachers").textContent = cards.total_teachers;
+    document.getElementById("kpiParents").textContent = cards.total_parents;
+    document.getElementById("kpiAssessments").textContent = cards.total_assessments;
+    document.getElementById("kpiReviews").textContent = cards.students_needing_review;
+    document.getElementById("kpiRate").textContent = (data.improvement_stats.improvement_rate ?? 0) + "%";
+    document.getElementById("kpiRecentUpdates").textContent = cards.recent_updates + " recent updates";
+
+    // Reminders list
+    const allRems = (data.overdue_reminders || []).map(function (r) { r._over = true; return r; })
+      .concat(data.upcoming_reminders || []);
+    const remEl = document.getElementById("remindersList");
+    if (!allRems.length) {
+      remEl.innerHTML = '<p class="page-subtitle">No pending assessment reminders.</p>';
+    } else {
+      remEl.innerHTML = allRems.slice(0, 6).map(function (r) {
+        const badge = r._over
+          ? '<span class="badge badge-danger">Overdue / Due</span>'
+          : '<span class="badge badge-info">Upcoming</span>';
+        return '<div class="list-item">' +
+          '<div><div style="font-weight:600">' + VSFApp.escapeHtml(r.message) + '</div>' +
+          '<div style="font-size:12px;color:var(--muted)">Due: ' + VSFApp.escapeHtml(r.due_date) + ' · ' + VSFApp.escapeHtml(r.reminder_type) + '</div></div>' +
+          '<div style="display:flex;align-items:center;gap:8px">' + badge +
+          '<a href="/students/' + r.student_id + '" class="btn btn-outline btn-xs">Open</a></div>' +
+        '</div>';
+      }).join("");
+    }
+
+    // Recent students
+    const stBody = document.getElementById("recentStudentsBody");
+    if (!data.recent_students.length) {
+      stBody.innerHTML = '<tr><td colspan="4">No students found.</td></tr>';
+    } else {
+      stBody.innerHTML = data.recent_students.map(function (s) {
+        return '<tr>' +
+          '<td>#' + s.student_id + '</td>' +
+          '<td><strong>' + VSFApp.escapeHtml(s.student_name) + '</strong></td>' +
+          '<td>' + VSFApp.escapeHtml((s.age ?? "—") + " yrs · " + (s.gender || "—")) + '</td>' +
+          '<td><a href="/students/' + s.student_id + '" class="btn btn-outline btn-xs">View Details</a></td>' +
+        '</tr>';
+      }).join("");
+    }
+
+    // Recent activities
+    const actEl = document.getElementById("activitiesList");
+    if (!data.recent_activities.length) {
+      actEl.innerHTML = '<p class="page-subtitle">No recent assessment activities recorded.</p>';
+    } else {
+      actEl.innerHTML = data.recent_activities.map(function (a) {
+        return '<div class="list-item">' +
+          '<div><div style="font-weight:600">' + VSFApp.escapeHtml(a.student_name) + ' — ' + VSFApp.escapeHtml(a.assessment_period || "Assessment") + '</div>' +
+          '<div style="font-size:12px;color:var(--muted)">Date: ' + VSFApp.escapeHtml(a.assessment_date) + ' · Overall: ' + VSFApp.escapeHtml(a.overall_score ?? "—") + '%</div></div>' +
+          '<a href="/students/' + a.student_id + '" class="btn btn-outline btn-xs">Profile</a>' +
+        '</div>';
+      }).join("");
+    }
+
+    destroyCharts();
+
+    // Chart 1: Monthly assessments
+    const mData = data.monthly_assessments || [];
+    charts.push(new Chart(document.getElementById("monthlyChart"), {
+      type: "bar",
+      data: {
+        labels: mData.length ? mData.map(function (x) { return x.ym; }) : ["No Data"],
+        datasets: [{
+          label: "Assessments",
+          data: mData.length ? mData.map(function (x) { return x.cnt; }) : [0],
+          backgroundColor: "#1f6f8b",
+          borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+      }
+    }));
+
+    // Chart 2: Improvement statistics
+    const imp = data.improvement_stats;
+    charts.push(new Chart(document.getElementById("improvementChart"), {
+      type: "doughnut",
+      data: {
+        labels: ["Improved", "Stable", "Needs Support"],
+        datasets: [{
+          data: [imp.improved, imp.stable, imp.declined],
+          backgroundColor: ["#15803d", "#c88a1e", "#b91c1c"]
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: "bottom" } }
+      }
+    }));
+
+    // Chart 3: Student progress overview
+    const ov = data.progress_overview || [];
+    charts.push(new Chart(document.getElementById("overviewChart"), {
+      type: "bar",
+      data: {
+        labels: ov.length ? ov.map(function (x) { return x.student_name + " (#" + x.student_id + ")"; }) : ["Insufficient Data"],
+        datasets: [
+          { label: "Initial", data: ov.length ? ov.map(function (x) { return x.initial_score; }) : [0], backgroundColor: "#c88a1e", borderRadius: 4 },
+          { label: "Latest", data: ov.length ? ov.map(function (x) { return x.latest_score; }) : [0], backgroundColor: "#1b365d", borderRadius: 4 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true, max: 100 } }
+      }
+    }));
+  }
+
+  (async function init() {
+    VSFApp.wireShellControls();
+    const user = await VSFApp.requireAuth();
+    if (!user) return;
+    VSFApp.buildShell("/dashboard", user);
+    await loadDashboard(user);
+  })();
+})();
+</script>
+{% endblock %}

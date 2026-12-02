@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.log
+*.sql
+*.zip
+.env
+.env.*
+!.env.example
+.vercel/
+.pytest_cache/
+venv/
+static/uploads/
+aba-report - Copy.html

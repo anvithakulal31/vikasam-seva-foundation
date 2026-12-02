@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}2. Developmental History{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2 class="page-title">2. Developmental History</h2>
+    <p class="page-subtitle">Record motor milestones and speech &amp; language developmental milestones.</p>
+  </div>
+</div>
+
+<div id="diagAlert" class="alert" role="status"></div>
+<div id="diagStepTabs"></div>
+
+<section class="card mb-4">
+  <div class="form-grid">
+    <div class="field">
+      <label for="diagStudentSelect">Select Student</label>
+      <select id="diagStudentSelect"></select>
+    </div>
+    <div class="field" style="display:flex;align-items:flex-end">
+      <a href="#" id="viewProfileLink" class="btn btn-outline btn-sm">View Full Student Profile</a>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <form id="devForm">
+    <div class="form-section-title">1. Motor Milestones</div>
+    <div class="table-wrap mb-4">
+      <table class="data-table">
+        <thead><tr><th>Milestone</th><th>Age</th></tr></thead>
+        <tbody>
+          <tr><td><label for="headControl" style="margin:0">Head control</label></td><td><input type="text" id="headControl" name="headControl" placeholder="Enter age"></td></tr>
+          <tr><td><label for="turningOver" style="margin:0">Turning over</label></td><td><input type="text" id="turningOver" name="turningOver" placeholder="Enter age"></td></tr>
+          <tr><td><label for="sitting" style="margin:0">Sitting</label></td><td><input type="text" id="sitting" name="sitting" placeholder="Enter age"></td></tr>
+          <tr><td><label for="walking" style="margin:0">Walking</label></td><td><input type="text" id="walking" name="walking" placeholder="Enter age"></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="form-section-title">2. Speech &amp; Language Milestones</div>
+    <div class="table-wrap mb-4">
+      <table class="data-table">
+        <thead><tr><th>Milestone</th><th>Age / Status</th></tr></thead>
+        <tbody>
+          <tr><td><label for="babbling" style="margin:0">Babbling</label></td><td><input type="text" id="babbling" name="babbling" placeholder="Enter age"></td></tr>
+          <tr><td><label for="firstWord" style="margin:0">First word</label></td><td><input type="text" id="firstWord" name="firstWord" placeholder="Enter age"></td></tr>
+          <tr><td><label for="phrases" style="margin:0">Phrases</label></td><td><input type="text" id="phrases" name="phrases" placeholder="Enter status"></td></tr>
+          <tr><td><label for="firstSentence" style="margin:0">First sentence</label></td><td><input type="text" id="firstSentence" name="firstSentence" placeholder="Enter status"></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="btn-row between mt-4">
+      <a href="#" id="prevBtn" class="btn btn-outline btn-sm">Previous</a>
+      <div class="btn-row">
+        <button type="button" class="btn btn-secondary btn-sm" id="draftBtn">Save as Draft</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save &amp; Next</button>
+      </div>
+    </div>
+  </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/diagnostic_forms.js"></script>
+<script>
+(function () {
+  "use strict";
+  let activeSid = "";
+  const form = document.getElementById("devForm");
+
+  async function save(isDraft) {
+    if (!activeSid) return;
+    const payload = VSFDiagnostic.collectForm(form);
+    payload.is_draft = isDraft;
+    const res = await VSFApp.apiFetch("/api/students/" + activeSid + "/history/developmental", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+    const d = await res.json();
+    if (!res.ok) return VSFApp.showAlert("diagAlert", d.message || "Error saving developmental history.", "error");
+    if (isDraft) {
+      VSFApp.showAlert("diagAlert", "Developmental history saved as draft.", "success");
+    } else {
+      window.location.href = "/speech-language-report?student_id=" + activeSid;
+    }
+  }
+
+  form.addEventListener("submit", function (e) { e.preventDefault(); save(false); });
+  document.getElementById("draftBtn").addEventListener("click", function () { save(true); });
+
+  (async function init() {
+    VSFApp.wireShellControls();
+    const user = await VSFApp.requireAuth(["admin", "teacher"]);
+    if (!user) return;
+    VSFApp.buildShell("/case-history", user);
+    await VSFDiagnostic.initStudentPicker("diagStudentSelect", 2, function (sid, bundle) {
+      activeSid = sid;
+      document.getElementById("viewProfileLink").href = "/students/" + sid;
+      document.getElementById("prevBtn").href = "/case-history?student_id=" + sid;
+      const dh = bundle.developmental_history || {};
+      VSFDiagnostic.fillForm(form, {
+        headControl: dh.head_control || "",
+        turningOver: dh.turning_over || "",
+        sitting: dh.sitting || "",
+        walking: dh.walking || "",
+        babbling: dh.babbling || "",
+        firstWord: dh.first_word || "",
+        phrases: dh.phrases || "",
+        firstSentence: dh.first_sentence || ""
+      });
+    });
+  })();
+})();
+</script>
+{% endblock %}

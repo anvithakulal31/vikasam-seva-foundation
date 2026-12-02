@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}1. Case History{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2 class="page-title">1. Case History</h2>
+    <p class="page-subtitle">Family, pre-natal, peri-natal, post-natal, and medical history linked to the selected student.</p>
+  </div>
+  <div class="btn-row">
+    <a href="/students" class="btn btn-outline btn-sm">Students</a>
+  </div>
+</div>
+
+<div id="diagAlert" class="alert" role="status"></div>
+<div id="diagStepTabs"></div>
+
+<section class="card mb-4">
+  <div class="form-grid">
+    <div class="field">
+      <label for="diagStudentSelect">Select Student</label>
+      <select id="diagStudentSelect"></select>
+    </div>
+    <div class="field" style="display:flex;align-items:flex-end;gap:10px">
+      <a href="#" id="viewProfileLink" class="btn btn-outline btn-sm">View Full Student Profile</a>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <form id="caseHistoryForm">
+    <div class="form-section-title">1. Family History</div>
+    <div class="form-grid">
+      <div class="field"><label for="fatherName">Father's Name</label><input type="text" id="fatherName" name="fatherName"></div>
+      <div class="field"><label for="fatherPhone">Father's Phone Number</label><input type="tel" id="fatherPhone" name="fatherPhone"></div>
+      <div class="field"><label for="motherName">Mother's Name</label><input type="text" id="motherName" name="motherName"></div>
+      <div class="field"><label for="motherPhone">Mother's Phone Number</label><input type="tel" id="motherPhone" name="motherPhone"></div>
+      <div class="field"><label for="siblings">Number of Siblings</label><input type="number" id="siblings" name="siblings" min="0"></div>
+      <div class="field">
+        <label for="familyType">Family Type</label>
+        <select id="familyType" name="familyType">
+          <option value="">Select Family Type</option>
+          <option value="Nuclear">Nuclear Family</option>
+          <option value="Joint">Joint Family</option>
+          <option value="Extended">Extended Family</option>
+        </select>
+      </div>
+      <div class="field col-span-full"><label for="familyDetails">Family History Details</label><textarea id="familyDetails" name="familyDetails" rows="3" placeholder="Enter details regarding parentage, sibling history, etc."></textarea></div>
+    </div>
+
+    <div class="form-section-title">2. Pre-natal History</div>
+    <div class="form-grid">
+      <div class="field"><label for="pregnancyHealth">Maternal Pregnancy Health</label><textarea id="pregnancyHealth" name="pregnancyHealth" rows="2"></textarea></div>
+      <div class="field"><label for="pregnancyComplications">Pregnancy Complications</label><textarea id="pregnancyComplications" name="pregnancyComplications" rows="2"></textarea></div>
+      <div class="field"><label for="medication">Medication During Pregnancy</label><textarea id="medication" name="medication" rows="2"></textarea></div>
+      <div class="field"><label for="prenatalNotes">Other Prenatal Notes</label><textarea id="prenatalNotes" name="prenatalNotes" rows="2"></textarea></div>
+    </div>
+
+    <div class="form-section-title">3. Peri-natal History</div>
+    <div class="form-grid">
+      <div class="field">
+        <label for="deliveryType">Delivery Type</label>
+        <select id="deliveryType" name="deliveryType">
+          <option value="">Select Delivery Type</option>
+          <option value="Normal">Normal Delivery</option>
+          <option value="Cesarean">Cesarean Section (C-Section)</option>
+          <option value="Assisted">Assisted Delivery</option>
+          <option value="Unknown">Unknown</option>
+        </select>
+      </div>
+      <div class="field"><label for="gestationalAge">Gestational Age at Birth</label><input type="text" id="gestationalAge" name="gestationalAge" placeholder="e.g., 38 weeks"></div>
+      <div class="field"><label for="birthWeight">Birth Weight</label><input type="text" id="birthWeight" name="birthWeight" placeholder="e.g., 2.8 kg"></div>
+      <div class="field">
+        <label for="birthCry">Birth Cry</label>
+        <select id="birthCry" name="birthCry">
+          <option value="">Select an Option</option>
+          <option value="Immediate">Immediate Cry</option>
+          <option value="Delayed">Delayed Cry</option>
+          <option value="NoInformation">Not Known</option>
+        </select>
+      </div>
+      <div class="field"><label for="birthComplications">Birth Complications</label><textarea id="birthComplications" name="birthComplications" rows="2"></textarea></div>
+      <div class="field"><label for="perinatalNotes">Other Perinatal Notes</label><textarea id="perinatalNotes" name="perinatalNotes" rows="2"></textarea></div>
+    </div>
+
+    <div class="form-section-title">4. Post-natal History</div>
+    <div class="form-grid">
+      <div class="field">
+        <label for="nicuAdmission">NICU Admission</label>
+        <select id="nicuAdmission" name="nicuAdmission">
+          <option value="">Select an Option</option>
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+          <option value="Unknown">Unknown</option>
+        </select>
+      </div>
+      <div class="field"><label for="nicuDuration">NICU Admission Duration</label><input type="text" id="nicuDuration" name="nicuDuration"></div>
+      <div class="field"><label for="postnatalComplications">Postnatal Complications</label><textarea id="postnatalComplications" name="postnatalComplications" rows="2"></textarea></div>
+      <div class="field"><label for="developmentNotes">Post-Birth Notes</label><textarea id="developmentNotes" name="developmentNotes" rows="2"></textarea></div>
+    </div>
+
+    <div class="form-section-title">5. Medical History</div>
+    <div class="form-grid">
+      <div class="field"><label for="medicalHistory">Medical History</label><textarea id="medicalHistory" name="medicalHistory" rows="2"></textarea></div>
+      <div class="field"><label for="surgicalHistory">Surgical History</label><textarea id="surgicalHistory" name="surgicalHistory" rows="2"></textarea></div>
+      <div class="field"><label for="currentMedication">Current Medication</label><textarea id="currentMedication" name="currentMedication" rows="2"></textarea></div>
+      <div class="field"><label for="medicalNotes">Other Medical Notes</label><textarea id="medicalNotes" name="medicalNotes" rows="2"></textarea></div>
+    </div>
+
+    <div class="btn-row between mt-4">
+      <a href="/students" id="prevChildBtn" class="btn btn-outline btn-sm">Previous: Child Information</a>
+      <div class="btn-row">
+        <button type="button" class="btn btn-secondary btn-sm" id="draftBtn">Save as Draft</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save &amp; Next</button>
+      </div>
+    </div>
+  </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/diagnostic_forms.js"></script>
+<script>
+(function () {
+  "use strict";
+  let activeSid = "";
+  const form = document.getElementById("caseHistoryForm");
+
+  async function save(isDraft) {
+    if (!activeSid) return;
+    const payload = VSFDiagnostic.collectForm(form);
+    payload.is_draft = isDraft;
+    const res = await VSFApp.apiFetch("/api/students/" + activeSid + "/history/case", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+    const d = await res.json();
+    if (!res.ok) return VSFApp.showAlert("diagAlert", d.message || "Error saving case history.", "error");
+    if (isDraft) {
+      VSFApp.showAlert("diagAlert", "Case history saved as draft.", "success");
+    } else {
+      window.location.href = "/developmental-history?student_id=" + activeSid;
+    }
+  }
+
+  form.addEventListener("submit", function (e) { e.preventDefault(); save(false); });
+  document.getElementById("draftBtn").addEventListener("click", function () { save(true); });
+
+  (async function init() {
+    VSFApp.wireShellControls();
+    const user = await VSFApp.requireAuth(["admin", "teacher"]);
+    if (!user) return;
+    VSFApp.buildShell("/case-history", user);
+    await VSFDiagnostic.initStudentPicker("diagStudentSelect", 1, function (sid, bundle) {
+      activeSid = sid;
+      document.getElementById("viewProfileLink").href = "/students/" + sid;
+      document.getElementById("prevChildBtn").href = "/students?edit=" + sid;
+      const ch = bundle.case_history || {};
+      VSFDiagnostic.fillForm(form, {
+        fatherName: ch.father_name || "",
+        fatherPhone: ch.father_phone || "",
+        motherName: ch.mother_name || "",
+        motherPhone: ch.mother_phone || "",
+        siblings: ch.siblings ?? "",
+        familyType: ch.family_type || "",
+        familyDetails: ch.family_details || "",
+        pregnancyHealth: ch.pregnancy_health || "",
+        pregnancyComplications: ch.pregnancy_complications || "",
+        medication: ch.medication || "",
+        prenatalNotes: ch.prenatal_notes || "",
+        deliveryType: ch.delivery_type || "",
+        gestationalAge: ch.gestational_age || "",
+        birthWeight: ch.birth_weight || "",
+        birthCry: ch.birth_cry || "",
+        birthComplications: ch.birth_complications || "",
+        perinatalNotes: ch.perinatal_notes || "",
+        nicuAdmission: ch.nicu_admission || "",
+        nicuDuration: ch.nicu_duration || "",
+        postnatalComplications: ch.postnatal_complications || "",
+        developmentNotes: ch.development_notes || "",
+        medicalHistory: ch.medical_history || "",
+        surgicalHistory: ch.surgical_history || "",
+        currentMedication: ch.current_medication || "",
+        medicalNotes: ch.medical_notes || ""
+      });
+    });
+  })();
+})();
+</script>
+{% endblock %}
