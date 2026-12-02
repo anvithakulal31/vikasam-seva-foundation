@@ -114,7 +114,27 @@ def _build_db_kwargs():
 
 
 def _raw_db_connection():
-    return mysql.connector.connect(**_build_db_kwargs())
+    kwargs = _build_db_kwargs()
+    try:
+        return mysql.connector.connect(**kwargs)
+    except mysql.connector.Error as err:
+        if err.errno == 1049 and kwargs.get("database"):
+            db_name = str(kwargs["database"])
+            if not re.fullmatch(r"[A-Za-z0-9_]+", db_name):
+                raise
+            no_db_kwargs = {k: v for k, v in kwargs.items() if k != "database"}
+            tmp_conn = mysql.connector.connect(**no_db_kwargs)
+            tmp_cur = tmp_conn.cursor()
+            try:
+                tmp_cur.execute(
+                    f"CREATE DATABASE IF NOT EXISTS `{db_name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+                )
+                tmp_conn.commit()
+            finally:
+                tmp_cur.close()
+                tmp_conn.close()
+            return mysql.connector.connect(**kwargs)
+        raise
 
 
 def _ensure_db_initialized():
