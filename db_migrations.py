@@ -3,6 +3,7 @@
 from datetime import date, timedelta
 import os
 import mysql.connector
+from werkzeug.security import generate_password_hash
 
 
 def _add_months(dt, months):
@@ -43,6 +44,347 @@ def get_upload_root(base_dir):
     return os.path.join(base_dir, "static", "uploads")
 
 
+def _ensure_base_tables(cursor):
+    """Create core tables if running on a fresh empty database (e.g. Aiven defaultdb)."""
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS admin (
+            admin_id INT AUTO_INCREMENT PRIMARY KEY,
+            admin_name VARCHAR(100) NOT NULL,
+            email VARCHAR(100) UNIQUE NULL,
+            password VARCHAR(255) NULL,
+            username VARCHAR(80) UNIQUE NULL,
+            phone VARCHAR(20) NULL,
+            is_active TINYINT(1) NOT NULL DEFAULT 1,
+            created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS teachers (
+            teacher_id INT AUTO_INCREMENT PRIMARY KEY,
+            teacher_name VARCHAR(100) NOT NULL,
+            email VARCHAR(100) UNIQUE NULL,
+            password VARCHAR(255) NULL,
+            phone VARCHAR(15) NULL,
+            username VARCHAR(80) UNIQUE NULL,
+            specialization VARCHAR(120) NULL,
+            is_active TINYINT(1) NOT NULL DEFAULT 1,
+            created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS parents (
+            parent_id INT AUTO_INCREMENT PRIMARY KEY,
+            parent_name VARCHAR(100) NOT NULL,
+            email VARCHAR(100) UNIQUE NULL,
+            password VARCHAR(255) NULL,
+            phone VARCHAR(15) NULL,
+            username VARCHAR(80) UNIQUE NULL,
+            address TEXT NULL,
+            is_active TINYINT(1) NOT NULL DEFAULT 1,
+            created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS students (
+            student_id INT AUTO_INCREMENT PRIMARY KEY,
+            student_name VARCHAR(100) NOT NULL,
+            age INT NULL,
+            gender VARCHAR(20) NULL,
+            parent_name VARCHAR(100) NULL,
+            contact VARCHAR(15) NULL,
+            diagnosis VARCHAR(255) NULL,
+            treatment_details TEXT NULL,
+            date_of_birth DATE NULL,
+            assessment_date DATE NULL,
+            preferred_language VARCHAR(50) NULL,
+            informant VARCHAR(50) NULL,
+            handedness VARCHAR(30) NULL,
+            bowel_bladder VARCHAR(50) NULL,
+            photo_path VARCHAR(255) NULL,
+            parent_email VARCHAR(120) NULL,
+            address TEXT NULL,
+            parent_relationship VARCHAR(60) NULL,
+            medical_history TEXT NULL,
+            current_treatment TEXT NULL,
+            medication_info TEXT NULL,
+            previous_therapy_details TEXT NULL,
+            special_requirements TEXT NULL,
+            assigned_teacher_id INT NULL,
+            status VARCHAR(24) NOT NULL DEFAULT 'active',
+            is_deleted TINYINT(1) NOT NULL DEFAULT 0,
+            deleted_at DATETIME NULL,
+            created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        )
+        """
+    )
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS case_history (
+            case_history_id INT AUTO_INCREMENT PRIMARY KEY,
+            student_id INT NOT NULL,
+            father_name VARCHAR(100) NULL,
+            father_phone VARCHAR(15) NULL,
+            mother_name VARCHAR(100) NULL,
+            mother_phone VARCHAR(15) NULL,
+            family_details TEXT NULL,
+            siblings INT NULL,
+            family_type VARCHAR(50) NULL,
+            pregnancy_health TEXT NULL,
+            pregnancy_complications TEXT NULL,
+            medication TEXT NULL,
+            prenatal_notes TEXT NULL,
+            delivery_type VARCHAR(50) NULL,
+            gestational_age VARCHAR(30) NULL,
+            birth_weight VARCHAR(30) NULL,
+            birth_cry VARCHAR(30) NULL,
+            birth_complications TEXT NULL,
+            perinatal_notes TEXT NULL,
+            nicu_admission VARCHAR(20) NULL,
+            nicu_duration VARCHAR(50) NULL,
+            postnatal_complications TEXT NULL,
+            development_notes TEXT NULL,
+            medical_history TEXT NULL,
+            surgical_history TEXT NULL,
+            current_medication TEXT NULL,
+            medical_notes TEXT NULL,
+            created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+            is_draft TINYINT(1) NOT NULL DEFAULT 0,
+            updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            KEY idx_ch_student (student_id),
+            CONSTRAINT fk_ch_student_base FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE
+        )
+        """
+    )
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS developmental_history (
+            developmental_id INT AUTO_INCREMENT PRIMARY KEY,
+            student_id INT NOT NULL,
+            head_control VARCHAR(100) NULL,
+            turning_over VARCHAR(100) NULL,
+            sitting VARCHAR(100) NULL,
+            walking VARCHAR(100) NULL,
+            babbling VARCHAR(100) NULL,
+            first_word VARCHAR(100) NULL,
+            phrases VARCHAR(100) NULL,
+            first_sentence VARCHAR(100) NULL,
+            created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+            additional_notes TEXT NULL,
+            is_draft TINYINT(1) NOT NULL DEFAULT 0,
+            updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            KEY idx_dh_student (student_id),
+            CONSTRAINT fk_dh_student_base FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE
+        )
+        """
+    )
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS assessments (
+            assessment_id INT AUTO_INCREMENT PRIMARY KEY,
+            student_id INT NOT NULL,
+            assessment_date DATE NOT NULL,
+            communication_score DECIMAL(5,2) NULL,
+            social_skills_score DECIMAL(5,2) NULL,
+            learning_score DECIMAL(5,2) NULL,
+            daily_living_score DECIMAL(5,2) NULL,
+            overall_score DECIMAL(5,2) NULL,
+            recommendations TEXT NULL,
+            created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+            assessment_period VARCHAR(40) NULL DEFAULT 'Follow-Up',
+            ot_score DECIMAL(5,2) NULL,
+            speech_score DECIMAL(5,2) NULL,
+            behavioural_score DECIMAL(5,2) NULL,
+            teacher_observations TEXT NULL,
+            areas_support TEXT NULL,
+            next_assessment_date DATE NULL,
+            is_draft TINYINT(1) NOT NULL DEFAULT 0,
+            shared_with_parent TINYINT(1) NOT NULL DEFAULT 0,
+            shared_at DATETIME NULL,
+            verified_by_admin TINYINT(1) NOT NULL DEFAULT 0,
+            created_by_id INT NULL,
+            created_by_role VARCHAR(24) NULL,
+            KEY idx_ass_student (student_id),
+            CONSTRAINT fk_ass_student_base FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE
+        )
+        """
+    )
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS occupational_therapy (
+            ot_id INT AUTO_INCREMENT PRIMARY KEY,
+            student_id INT NOT NULL,
+            general_observation TEXT NULL,
+            gross_motor_skills TEXT NULL,
+            fine_motor_skills TEXT NULL,
+            cognitive_perceptual_social TEXT NULL,
+            seeking VARCHAR(255) NULL,
+            avoiding VARCHAR(255) NULL,
+            sensitivity VARCHAR(255) NULL,
+            registration VARCHAR(255) NULL,
+            general_processing VARCHAR(255) NULL,
+            auditory_processing VARCHAR(255) NULL,
+            visual_processing VARCHAR(255) NULL,
+            touch_processing VARCHAR(255) NULL,
+            movement_processing VARCHAR(255) NULL,
+            oral_behavioral_processing VARCHAR(255) NULL,
+            play_classification TEXT NULL,
+            grooming_hygiene TEXT NULL,
+            eating_feeding TEXT NULL,
+            bathing_toileting_dressing TEXT NULL,
+            created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+            hand_eye_coordination TEXT NULL,
+            self_care_activities TEXT NULL,
+            daily_living_activities TEXT NULL,
+            functional_independence TEXT NULL,
+            therapist_observations TEXT NULL,
+            recommendations TEXT NULL,
+            next_review_date DATE NULL,
+            progress_score DECIMAL(5,2) NULL,
+            is_draft TINYINT(1) NOT NULL DEFAULT 0,
+            shared_with_parent TINYINT(1) NOT NULL DEFAULT 0,
+            updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            KEY idx_ot_student (student_id),
+            CONSTRAINT fk_ot_student_base FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE
+        )
+        """
+    )
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS speech_language_reports (
+            speech_id INT AUTO_INCREMENT PRIMARY KEY,
+            student_id INT NOT NULL,
+            payload_json LONGTEXT NOT NULL,
+            provisional_diagnosis TEXT NULL,
+            mchat_interpretation VARCHAR(120) NULL,
+            receptive_age VARCHAR(120) NULL,
+            expressive_age VARCHAR(120) NULL,
+            created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            communication_skills TEXT NULL,
+            speech_development TEXT NULL,
+            language_comprehension TEXT NULL,
+            expressive_language TEXT NULL,
+            vocabulary TEXT NULL,
+            therapist_observations TEXT NULL,
+            recommendations TEXT NULL,
+            progress_score DECIMAL(5,2) NULL,
+            is_draft TINYINT(1) NOT NULL DEFAULT 0,
+            shared_with_parent TINYINT(1) NOT NULL DEFAULT 0,
+            KEY idx_speech_student (student_id),
+            CONSTRAINT fk_speech_student_base FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE
+        )
+        """
+    )
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS aba_reports (
+            aba_id INT AUTO_INCREMENT PRIMARY KEY,
+            student_id INT NOT NULL,
+            payload_json LONGTEXT NOT NULL,
+            identified_reinforcers TEXT NULL,
+            created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            is_draft TINYINT(1) NOT NULL DEFAULT 0,
+            shared_with_parent TINYINT(1) NOT NULL DEFAULT 0,
+            KEY idx_aba_student (student_id),
+            CONSTRAINT fk_aba_student_base FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE
+        )
+        """
+    )
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS recommendations (
+            recommendation_id INT AUTO_INCREMENT PRIMARY KEY,
+            student_id INT NOT NULL,
+            occupational_therapy TINYINT(1) DEFAULT 0,
+            aba_therapy TINYINT(1) DEFAULT 0,
+            speech_language_therapy TINYINT(1) DEFAULT 0,
+            home_stimulation TINYINT(1) DEFAULT 0,
+            parent_training TINYINT(1) DEFAULT 0,
+            follow_up TINYINT(1) DEFAULT 0,
+            head_of_clinic VARCHAR(100) NULL,
+            designation VARCHAR(100) NULL,
+            centre_name VARCHAR(150) NULL,
+            speech_pathologist VARCHAR(100) NULL,
+            occupational_therapist VARCHAR(100) NULL,
+            aba_assessor VARCHAR(100) NULL,
+            created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+            remarks TEXT NULL,
+            is_draft TINYINT(1) NOT NULL DEFAULT 0,
+            centre_location VARCHAR(150) NULL,
+            KEY idx_rec_student (student_id),
+            CONSTRAINT fk_rec_student_base FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE
+        )
+        """
+    )
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS reports (
+            report_id INT AUTO_INCREMENT PRIMARY KEY,
+            student_id INT NULL,
+            teacher_id INT NULL,
+            curriculum_area VARCHAR(100) NULL,
+            baseline_performance TEXT NULL,
+            recommendations TEXT NULL,
+            report_date DATE NULL,
+            KEY idx_rep_student (student_id),
+            KEY idx_rep_teacher (teacher_id),
+            CONSTRAINT fk_rep_student_base FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE,
+            CONSTRAINT fk_rep_teacher_base FOREIGN KEY (teacher_id) REFERENCES teachers(teacher_id) ON DELETE SET NULL
+        )
+        """
+    )
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS feedback (
+            feedback_id INT AUTO_INCREMENT PRIMARY KEY,
+            parent_id INT NULL,
+            student_id INT NULL,
+            feedback_message TEXT NOT NULL,
+            feedback_date TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+            sender_name VARCHAR(120) NULL,
+            sender_role VARCHAR(30) NULL,
+            sender_id INT NULL,
+            category VARCHAR(80) DEFAULT 'General',
+            status VARCHAR(30) NOT NULL DEFAULT 'open',
+            admin_reply TEXT NULL,
+            replied_at DATETIME NULL,
+            KEY idx_fb_parent (parent_id),
+            KEY idx_fb_student (student_id),
+            CONSTRAINT fk_fb_parent_base FOREIGN KEY (parent_id) REFERENCES parents(parent_id) ON DELETE SET NULL,
+            CONSTRAINT fk_fb_student_base FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE
+        )
+        """
+    )
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS share_logs (
+            share_id INT AUTO_INCREMENT PRIMARY KEY,
+            student_id INT NOT NULL,
+            shared_by VARCHAR(120) NOT NULL,
+            recipient_name VARCHAR(120) NULL,
+            recipient_contact VARCHAR(120) NULL,
+            channel VARCHAR(40) NULL,
+            shared_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+            parent_id INT NULL,
+            assessment_id INT NULL,
+            report_summary TEXT NULL,
+            shared_sections_json TEXT NULL,
+            KEY idx_share_student (student_id),
+            CONSTRAINT fk_share_student_base FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE
+        )
+        """
+    )
+
+
 def run_migrations(get_db_connection, base_dir):
     """Apply additive schema migrations and ensure upload folders exist."""
     upload_root = get_upload_root(base_dir)
@@ -55,6 +397,9 @@ def run_migrations(get_db_connection, base_dir):
     db = get_db_connection()
     cursor = db.cursor()
     try:
+        # 0. Ensure base tables exist (essential for clean cloud databases like Aiven defaultdb)
+        _ensure_base_tables(cursor)
+
         # 1. Extend user tables (admin, teachers, parents) with username & active status
         _ensure_columns(
             cursor,
@@ -391,6 +736,16 @@ def run_migrations(get_db_connection, base_dir):
                     """,
                     (sid, tid, rtype, last_dt, due, msg),
                 )
+
+        # 8. Seed initial Admin account only if admin table is completely empty (fresh cloud setup)
+        cursor.execute("SELECT COUNT(*) FROM admin")
+        if cursor.fetchone()[0] == 0:
+            admin_email = os.getenv("VIKASAM_DEFAULT_ADMIN_EMAIL", "admin@vikasam.org")
+            admin_pass = os.getenv("VIKASAM_DEFAULT_ADMIN_PASSWORD", "Vikasam@2026")
+            cursor.execute(
+                "INSERT INTO admin (admin_name, email, username, password, is_active) VALUES (%s, %s, %s, %s, 1)",
+                ("Vikasam Admin", admin_email, "admin", generate_password_hash(admin_pass)),
+            )
 
         db.commit()
     finally:
