@@ -128,7 +128,10 @@
 <!-- TAB 3: ASSESSMENTS -->
 <section class="tab-panel" id="tabAssessments">
   <div class="card mb-4 staff-only">
-    <h3 class="card-title mb-4">Record Periodic Assessment</h3>
+    <div class="card-header">
+      <h3 class="card-title">Record Periodic Assessment</h3>
+      <button type="button" class="btn btn-outline btn-sm" id="btnJumpUploadDoc">Upload Assessment File (PDF / Image)</button>
+    </div>
     <form id="periodicAssessForm" class="form-grid-3">
       <div class="field"><label for="paDate">Assessment Date *</label><input type="date" id="paDate" required></div>
       <div class="field">
@@ -519,6 +522,21 @@
     switchTab("#profileTabs", ".tab-panel", "data-ptab", "tabAssessments");
   });
 
+  document.getElementById("btnJumpUploadDoc").addEventListener("click", function () {
+    switchTab("#profileTabs", ".tab-panel", "data-ptab", "tabReports");
+  });
+
+  document.getElementById("overviewReminders").addEventListener("click", function (e) {
+    const btn = e.target.closest("[data-ov-assess]");
+    if (!btn) return;
+    const pSel = document.getElementById("paPeriod");
+    const periodVal = btn.getAttribute("data-ov-assess");
+    if (pSel && Array.from(pSel.options).some(function (o) { return o.value === periodVal; })) {
+      pSel.value = periodVal;
+    }
+    switchTab("#profileTabs", ".tab-panel", "data-ptab", "tabAssessments");
+  });
+
   document.getElementById("therapySubTabs").addEventListener("click", function (e) {
     const btn = e.target.closest("[data-ttab]");
     if (!btn) return;
@@ -761,7 +779,11 @@
     ]);
     document.getElementById("overviewReminders").innerHTML = (b.reminders || []).length
       ? b.reminders.map(function (r) {
-          return '<div class="list-item"><div><strong>' + VSFApp.escapeHtml(r.message) + '</strong><div style="font-size:12px;color:var(--muted)">Due: ' + VSFApp.escapeHtml(r.due_date) + ' · ' + VSFApp.escapeHtml(r.reminder_type) + '</div></div><span class="badge ' + (r.status === "completed" ? "badge-success" : "badge-warning") + '">' + VSFApp.escapeHtml(r.status) + '</span></div>';
+          const pVal = (r.reminder_type === "3-Month" || r.reminder_type === "6-Month") ? r.reminder_type : "Follow-Up";
+          const uploadBtn = currentUser && currentUser.role !== "parent"
+            ? '<button type="button" class="btn btn-primary btn-xs" data-ov-assess="' + VSFApp.escapeHtml(pVal) + '">Upload Assessment</button>'
+            : '';
+          return '<div class="list-item"><div><strong>' + VSFApp.escapeHtml(r.message) + '</strong><div style="font-size:12px;color:var(--muted)">Due: ' + VSFApp.escapeHtml(r.due_date) + ' · ' + VSFApp.escapeHtml(r.reminder_type) + '</div></div><div class="flex gap-2"><span class="badge ' + (r.status === "completed" ? "badge-success" : "badge-warning") + '">' + VSFApp.escapeHtml(r.status) + '</span>' + uploadBtn + '</div></div>';
         }).join("")
       : '<p class="page-subtitle">No reminders scheduled.</p>';
 
@@ -1246,6 +1268,21 @@
       document.getElementById("jumpShareBtn").addEventListener("click", function () {
         switchTab("#profileTabs", ".tab-panel", "data-ptab", "tabShared");
       });
+    }
+
+    const qs = new URLSearchParams(window.location.search);
+    const reqTab = qs.get("tab");
+    const reqPeriod = qs.get("period");
+    if (reqPeriod && currentUser.role !== "parent") {
+      const pSel = document.getElementById("paPeriod");
+      if (pSel && Array.from(pSel.options).some(function (o) { return o.value === reqPeriod; })) {
+        pSel.value = reqPeriod;
+      }
+    }
+    if (reqTab && document.getElementById(reqTab)) {
+      if (!(currentUser.role === "parent" && reqTab === "tabCaseHistory")) {
+        switchTab("#profileTabs", ".tab-panel", "data-ptab", reqTab);
+      }
     }
 
     await loadProfile();

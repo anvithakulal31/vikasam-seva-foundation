@@ -189,11 +189,16 @@
         const badge = r._over
           ? '<span class="badge badge-danger">Overdue / Due</span>'
           : '<span class="badge badge-info">Upcoming</span>';
+        const periodVal = (r.reminder_type === "3-Month" || r.reminder_type === "6-Month") ? r.reminder_type : "Follow-Up";
+        const openHref = role === "parent"
+          ? ("/students/" + r.student_id)
+          : ("/students/" + r.student_id + "?tab=tabAssessments&period=" + encodeURIComponent(periodVal));
+        const openLabel = role === "parent" ? "Open" : "Upload Assessment";
         return '<div class="list-item">' +
           '<div><div style="font-weight:600">' + VSFApp.escapeHtml(r.message) + '</div>' +
           '<div style="font-size:12px;color:var(--muted)">Due: ' + VSFApp.escapeHtml(r.due_date) + ' · ' + VSFApp.escapeHtml(r.reminder_type) + '</div></div>' +
           '<div style="display:flex;align-items:center;gap:8px">' + badge +
-          '<a href="/students/' + r.student_id + '" class="btn btn-outline btn-xs">Open</a></div>' +
+          '<a href="' + openHref + '" class="btn btn-outline btn-xs">' + openLabel + '</a></div>' +
         '</div>';
       }).join("");
     }

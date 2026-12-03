@@ -102,8 +102,15 @@
           ? '<span class="badge badge-danger">Overdue / Due</span>'
           : '<span class="badge badge-info">Upcoming</span>';
 
-      const actionBtn = (userRole !== "parent" && r.status === "pending")
-        ? '<button type="button" class="btn btn-outline btn-xs" data-complete="' + r.reminder_id + '">Mark Completed</button>'
+      const periodVal = (r.reminder_type === "3-Month" || r.reminder_type === "6-Month") ? r.reminder_type : "Follow-Up";
+      const assessUrl = "/students/" + r.student_id + "?tab=tabAssessments&period=" + encodeURIComponent(periodVal);
+      const reportUrl = "/students/" + r.student_id + "?tab=tabReports";
+      const actionBtn = userRole !== "parent"
+        ? '<div class="btn-row">' +
+            '<a href="' + assessUrl + '" class="btn btn-primary btn-xs">Upload Assessment</a>' +
+            '<a href="' + reportUrl + '" class="btn btn-outline btn-xs">Upload File</a>' +
+            (r.status === "pending" ? '<button type="button" class="btn btn-outline btn-xs" data-complete="' + r.reminder_id + '">Mark Completed</button>' : '') +
+          '</div>'
         : '<a href="/students/' + r.student_id + '" class="btn btn-outline btn-xs">Open Profile</a>';
 
       return '<tr>' +
