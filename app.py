@@ -137,10 +137,11 @@ def _get_or_create_pool(kwargs):
         if pool is not None:
             return pool
         pool_name = f"vsf_{len(_POOLS)}"
+        pool_sz = 1 if IS_VERCEL else 2
         try:
             pool = pooling.MySQLConnectionPool(
                 pool_name=pool_name,
-                pool_size=2,
+                pool_size=pool_sz,
                 pool_reset_session=False,
                 **kwargs,
             )
@@ -162,7 +163,7 @@ def _get_or_create_pool(kwargs):
                     tmp_conn.close()
                 pool = pooling.MySQLConnectionPool(
                     pool_name=pool_name,
-                    pool_size=2,
+                    pool_size=pool_sz,
                     pool_reset_session=False,
                     **kwargs,
                 )
@@ -504,75 +505,93 @@ def _compute_improvement(assessments, period_filter="all"):
 
 
 def _fetch_student_bundle(cursor, student_id, for_parent=False, period_filter="all"):
-    cursor.execute(
-        """
+    if for_parent:
+        multi_sql = """
         SELECT s.*, t.teacher_name AS assigned_teacher_name
         FROM students s
         LEFT JOIN teachers t ON t.teacher_id = s.assigned_teacher_id
-        WHERE s.student_id = %s AND s.is_deleted = 0
-        """,
-        (student_id,),
-    )
-    student = cursor.fetchone()
-    if not student:
-        return None
+        WHERE s.student_id = %s AND s.is_deleted = 0;
+        SELECT * FROM occupational_therapy WHERE student_id = %s ORDER BY ot_id DESC LIMIT 1;
+        SELECT * FROM speech_language_reports WHERE student_id = %s ORDER BY speech_id DESC LIMIT 1;
+        SELECT * FROM behavioural_therapy WHERE student_id = %s ORDER BY behaviour_id DESC LIMIT 1;
+        SELECT * FROM special_education WHERE student_id = %s ORDER BY special_ed_id DESC LIMIT 1;
+        SELECT * FROM aba_reports WHERE student_id = %s ORDER BY aba_id DESC LIMIT 1;
+        SELECT * FROM recommendations WHERE student_id = %s ORDER BY recommendation_id DESC LIMIT 1;
+        SELECT * FROM assessments WHERE student_id = %s ORDER BY assessment_date ASC, assessment_id ASC;
+        SELECT * FROM assessment_reminders WHERE student_id = %s ORDER BY due_date ASC;
+        SELECT * FROM share_logs WHERE student_id = %s ORDER BY shared_at DESC, share_id DESC;
+        SELECT * FROM student_documents WHERE student_id = %s ORDER BY uploaded_at DESC;
+        """
+        cursor.execute(multi_sql, (student_id,) * 11)
+        sets = [rows for _, rows in cursor.fetchsets()]
+        if not sets or not sets[0]:
+            return None
+        student = sets[0][0]
+        ot = _ser_row(sets[1][0]) if sets[1] else None
+        speech = _ser_row(sets[2][0]) if sets[2] else None
+        behav = _ser_row(sets[3][0]) if sets[3] else None
+        sped = _ser_row(sets[4][0]) if sets[4] else None
+        aba = _ser_row(sets[5][0]) if sets[5] else None
+        rec = _ser_row(sets[6][0]) if sets[6] else None
+        assessments = [_ser_row(r) for r in sets[7]]
+        reminders = [_ser_row(r) for r in sets[8]]
+        share_logs = [_ser_row(r) for r in sets[9]]
+        documents = [_ser_row(r) for r in sets[10]]
+        case_h = None
+        dev_h = None
+        edu_h = None
+        domain_assessments = []
+    else:
+        multi_sql = """
+        SELECT s.*, t.teacher_name AS assigned_teacher_name
+        FROM students s
+        LEFT JOIN teachers t ON t.teacher_id = s.assigned_teacher_id
+        WHERE s.student_id = %s AND s.is_deleted = 0;
+        SELECT * FROM case_history WHERE student_id = %s ORDER BY case_history_id DESC LIMIT 1;
+        SELECT * FROM developmental_history WHERE student_id = %s ORDER BY developmental_id DESC LIMIT 1;
+        SELECT * FROM educational_history WHERE student_id = %s ORDER BY edu_id DESC LIMIT 1;
+        SELECT * FROM occupational_therapy WHERE student_id = %s ORDER BY ot_id DESC LIMIT 1;
+        SELECT * FROM speech_language_reports WHERE student_id = %s ORDER BY speech_id DESC LIMIT 1;
+        SELECT * FROM behavioural_therapy WHERE student_id = %s ORDER BY behaviour_id DESC LIMIT 1;
+        SELECT * FROM special_education WHERE student_id = %s ORDER BY special_ed_id DESC LIMIT 1;
+        SELECT * FROM aba_reports WHERE student_id = %s ORDER BY aba_id DESC LIMIT 1;
+        SELECT * FROM recommendations WHERE student_id = %s ORDER BY recommendation_id DESC LIMIT 1;
+        SELECT * FROM assessments WHERE student_id = %s ORDER BY assessment_date ASC, assessment_id ASC;
+        SELECT * FROM clinical_domain_assessments WHERE student_id = %s ORDER BY domain_key ASC;
+        SELECT * FROM assessment_reminders WHERE student_id = %s ORDER BY due_date ASC;
+        SELECT * FROM share_logs WHERE student_id = %s ORDER BY shared_at DESC, share_id DESC;
+        SELECT * FROM student_documents WHERE student_id = %s ORDER BY uploaded_at DESC;
+        """
+        cursor.execute(multi_sql, (student_id,) * 15)
+        sets = [rows for _, rows in cursor.fetchsets()]
+        if not sets or not sets[0]:
+            return None
+        student = sets[0][0]
+        case_h = _ser_row(sets[1][0]) if sets[1] else None
+        dev_h = _ser_row(sets[2][0]) if sets[2] else None
+        edu_h = _ser_row(sets[3][0]) if sets[3] else None
+        ot = _ser_row(sets[4][0]) if sets[4] else None
+        speech = _ser_row(sets[5][0]) if sets[5] else None
+        behav = _ser_row(sets[6][0]) if sets[6] else None
+        sped = _ser_row(sets[7][0]) if sets[7] else None
+        aba = _ser_row(sets[8][0]) if sets[8] else None
+        rec = _ser_row(sets[9][0]) if sets[9] else None
+        assessments = [_ser_row(r) for r in sets[10]]
+        domain_assessments = [_ser_row(r) for r in sets[11]]
+        reminders = [_ser_row(r) for r in sets[12]]
+        share_logs = [_ser_row(r) for r in sets[13]]
+        documents = [_ser_row(r) for r in sets[14]]
 
-    def _latest(table, order_col):
-        cursor.execute(
-            f"SELECT * FROM {table} WHERE student_id = %s ORDER BY {order_col} DESC LIMIT 1",
-            (student_id,),
-        )
-        return _ser_row(cursor.fetchone())
-
-    case_h = _latest("case_history", "case_history_id")
-    dev_h = _latest("developmental_history", "developmental_id")
-    edu_h = _latest("educational_history", "edu_id")
-    ot = _latest("occupational_therapy", "ot_id")
-    speech = _latest("speech_language_reports", "speech_id")
     if speech:
         try:
             speech["payload"] = json.loads(speech.get("payload_json") or "{}")
         except ValueError:
             speech["payload"] = {}
-    behav = _latest("behavioural_therapy", "behaviour_id")
-    sped = _latest("special_education", "special_ed_id")
-    aba = _latest("aba_reports", "aba_id")
     if aba:
         try:
             aba["payload"] = json.loads(aba.get("payload_json") or "{}")
         except ValueError:
             aba["payload"] = {}
-    rec = _latest("recommendations", "recommendation_id")
-
-    cursor.execute(
-        "SELECT * FROM assessments WHERE student_id = %s ORDER BY assessment_date ASC, assessment_id ASC",
-        (student_id,),
-    )
-    assessments = [_ser_row(r) for r in cursor.fetchall()]
-
-    cursor.execute(
-        "SELECT * FROM clinical_domain_assessments WHERE student_id = %s ORDER BY domain_key ASC",
-        (student_id,),
-    )
-    domain_assessments = [_ser_row(r) for r in cursor.fetchall()]
-
-    cursor.execute(
-        "SELECT * FROM assessment_reminders WHERE student_id = %s ORDER BY due_date ASC",
-        (student_id,),
-    )
-    reminders = [_ser_row(r) for r in cursor.fetchall()]
-
-    cursor.execute(
-        "SELECT * FROM share_logs WHERE student_id = %s ORDER BY shared_at DESC, share_id DESC",
-        (student_id,),
-    )
-    share_logs = [_ser_row(r) for r in cursor.fetchall()]
-
-    cursor.execute(
-        "SELECT * FROM student_documents WHERE student_id = %s ORDER BY uploaded_at DESC",
-        (student_id,),
-    )
-    documents = [_ser_row(r) for r in cursor.fetchall()]
 
     if for_parent:
         assessments = [a for a in assessments if not a.get("is_draft") and a.get("shared_with_parent")]
@@ -582,10 +601,6 @@ def _fetch_student_bundle(cursor, student_id, for_parent=False, period_filter="a
         sped = sped if (sped and not sped.get("is_draft") and sped.get("shared_with_parent")) else None
         aba = aba if (aba and not aba.get("is_draft") and aba.get("shared_with_parent")) else None
         documents = [d for d in documents if d.get("shared_with_parent")]
-        case_h = None
-        dev_h = None
-        edu_h = None
-        domain_assessments = []
 
     return {
         "student": _ser_row(student),
@@ -785,21 +800,27 @@ def auth_login():
     db = get_db_connection()
     cursor = db.cursor(dictionary=True)
     try:
-        queries = [
-            ("admin", "SELECT admin_id AS id, admin_name AS name, email, username, password, is_active FROM admin WHERE LOWER(email) = %s OR LOWER(username) = %s"),
-            ("teacher", "SELECT teacher_id AS id, teacher_name AS name, email, username, password, is_active FROM teachers WHERE LOWER(email) = %s OR LOWER(username) = %s"),
-            ("parent", "SELECT parent_id AS id, parent_name AS name, email, username, password, is_active FROM parents WHERE LOWER(email) = %s OR LOWER(username) = %s"),
-        ]
+        cursor.execute(
+            """
+            SELECT 'admin' AS role, admin_id AS id, admin_name AS name, email, username, password, phone, NULL AS specialization, NULL AS address, is_active
+            FROM admin WHERE LOWER(email) = %s OR LOWER(username) = %s
+            UNION ALL
+            SELECT 'teacher' AS role, teacher_id AS id, teacher_name AS name, email, username, password, phone, specialization, NULL AS address, is_active
+            FROM teachers WHERE LOWER(email) = %s OR LOWER(username) = %s
+            UNION ALL
+            SELECT 'parent' AS role, parent_id AS id, parent_name AS name, email, username, password, phone, NULL AS specialization, address, is_active
+            FROM parents WHERE LOWER(email) = %s OR LOWER(username) = %s
+            """,
+            (identifier, identifier, identifier, identifier, identifier, identifier),
+        )
         found = None
         found_role = None
-        for role, sql in queries:
-            cursor.execute(sql, (identifier, identifier))
-            row = cursor.fetchone()
-            if row and _verify_password(row["password"], password):
+        for row in cursor.fetchall():
+            if _verify_password(row["password"], password):
                 if not row.get("is_active", 1):
                     return jsonify({"status": "error", "message": "This account is deactivated. Contact administrator."}), 403
                 found = row
-                found_role = role
+                found_role = row["role"]
                 break
 
         if not found:
@@ -808,7 +829,9 @@ def auth_login():
         token_payload = {"id": found["id"], "role": found_role, "remember": remember}
         token = _issue_token(token_payload)
         session["auth_token"] = token
-        user_obj = _lookup_user(found_role, found["id"])
+        found.pop("password", None)
+        user_obj = _ser_row({k: v for k, v in found.items() if v is not None or k in ("id", "name", "email", "username", "phone", "is_active", "role")})
+        _USER_CACHE[(found_role, found["id"])] = (time.monotonic(), dict(user_obj))
 
         return jsonify({"status": "success", "token": token, "user": user_obj})
     finally:
@@ -957,61 +980,44 @@ def api_dashboard():
             scope_sql += " AND EXISTS (SELECT 1 FROM parent_student_links psl WHERE psl.student_id = s.student_id AND psl.parent_id = %s)"
             scope_params.append(user["id"])
 
-        cursor.execute(
-            """
-            SELECT (SELECT COUNT(*) FROM teachers WHERE is_active = 1) AS total_teachers,
-                   (SELECT COUNT(*) FROM parents WHERE is_active = 1) AS total_parents
-            """
-        )
-        counts_row = cursor.fetchone() or {}
-        total_teachers = counts_row.get("total_teachers", 0)
-        total_parents = counts_row.get("total_parents", 0)
-
         assess_where = f"a.is_draft = 0 AND {scope_sql}"
         if role == "parent":
             assess_where += " AND a.shared_with_parent = 1"
 
-        # Reminders (due/overdue & upcoming)
         rem_where = f"r.status = 'pending' AND {scope_sql}"
-        cursor.execute(
-            f"""
+        multi_dash = f"""
+            SELECT (SELECT COUNT(*) FROM teachers WHERE is_active = 1) AS total_teachers,
+                   (SELECT COUNT(*) FROM parents WHERE is_active = 1) AS total_parents;
             SELECT r.*, s.student_name
             FROM assessment_reminders r
             JOIN students s ON s.student_id = r.student_id
             WHERE {rem_where}
-            ORDER BY r.due_date ASC
-            """,
-            tuple(scope_params),
-        )
-        pending_reminders = [_ser_row(r) for r in cursor.fetchall()]
-        today_str = date.today().strftime("%Y-%m-%d")
-        overdue_reminders = [r for r in pending_reminders if r["due_date"] <= today_str]
-        upcoming_reminders = [r for r in pending_reminders if r["due_date"] > today_str]
-
-        # Student progress stats
-        cursor.execute(
-            f"""
+            ORDER BY r.due_date ASC;
             SELECT s.student_id, s.student_name, s.age, s.gender, s.assessment_date, s.status, s.created_at
             FROM students s
             WHERE {scope_sql}
-            ORDER BY s.student_id ASC
-            """,
-            tuple(scope_params),
-        )
-        scoped_students = [_ser_row(r) for r in cursor.fetchall()]
-        total_students = len(scoped_students)
-
-        cursor.execute(
-            f"""
+            ORDER BY s.student_id ASC;
             SELECT a.*, s.student_name
             FROM assessments a
             JOIN students s ON s.student_id = a.student_id
             WHERE {assess_where}
-            ORDER BY a.student_id, a.assessment_date ASC, a.assessment_id ASC
-            """,
-            tuple(scope_params),
-        )
-        all_assess = [_ser_row(r) for r in cursor.fetchall()]
+            ORDER BY a.student_id, a.assessment_date ASC, a.assessment_id ASC;
+        """
+        cursor.execute(multi_dash, tuple(scope_params) * 3)
+        sets = [rows for _, rows in cursor.fetchsets()]
+        counts_row = sets[0][0] if sets and sets[0] else {}
+        total_teachers = counts_row.get("total_teachers", 0)
+        total_parents = counts_row.get("total_parents", 0)
+
+        pending_reminders = [_ser_row(r) for r in sets[1]]
+        today_str = date.today().strftime("%Y-%m-%d")
+        overdue_reminders = [r for r in pending_reminders if r["due_date"] <= today_str]
+        upcoming_reminders = [r for r in pending_reminders if r["due_date"] > today_str]
+
+        scoped_students = [_ser_row(r) for r in sets[2]]
+        total_students = len(scoped_students)
+
+        all_assess = [_ser_row(r) for r in sets[3]]
         total_assessments = len(all_assess)
 
         monthly_map = {}
@@ -2470,33 +2476,29 @@ def admin_overview():
     db = get_db_connection()
     cursor = db.cursor(dictionary=True)
     try:
-        cursor.execute("SELECT teacher_id, teacher_name, email, username, phone, specialization, is_active, created_at FROM teachers ORDER BY teacher_id DESC")
-        teachers = [_ser_row(r) for r in cursor.fetchall()]
-
         cursor.execute(
             """
+            SELECT teacher_id, teacher_name, email, username, phone, specialization, is_active, created_at
+            FROM teachers ORDER BY teacher_id DESC;
             SELECT p.parent_id, p.parent_name, p.email, p.username, p.phone, p.is_active,
                    GROUP_CONCAT(CONCAT(s.student_name, ' (#', s.student_id, ')') SEPARATOR ', ') AS linked_children
             FROM parents p
             LEFT JOIN parent_student_links psl ON psl.parent_id = p.parent_id
             LEFT JOIN students s ON s.student_id = psl.student_id AND s.is_deleted = 0
             GROUP BY p.parent_id
-            ORDER BY p.parent_id DESC
-            """
-        )
-        parents = [_ser_row(r) for r in cursor.fetchall()]
-
-        cursor.execute(
-            """
+            ORDER BY p.parent_id DESC;
             SELECT a.assessment_id, a.student_id, s.student_name, a.assessment_date, a.assessment_period, a.overall_score, a.verified_by_admin, a.shared_with_parent
             FROM assessments a
             JOIN students s ON s.student_id = a.student_id
             WHERE s.is_deleted = 0 AND a.is_draft = 0
             ORDER BY a.assessment_date DESC, a.assessment_id DESC
-            LIMIT 30
+            LIMIT 30;
             """
         )
-        assessments = [_ser_row(r) for r in cursor.fetchall()]
+        sets = [rows for _, rows in cursor.fetchsets()]
+        teachers = [_ser_row(r) for r in sets[0]]
+        parents = [_ser_row(r) for r in sets[1]]
+        assessments = [_ser_row(r) for r in sets[2]]
 
         return jsonify({"status": "success", "teachers": teachers, "parents": parents, "assessments": assessments})
     finally:
