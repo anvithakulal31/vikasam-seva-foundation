@@ -8,7 +8,7 @@ __pycache__/
 .env
 .env.*
 .git/
-aba-report - Copy.html
-database.py
-developmental-history.html
-style.css
+/aba-report - Copy.html
+/database.py
+/developmental-history.html
+/style.css
