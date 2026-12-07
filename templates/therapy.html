@@ -127,7 +127,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/diagnostic_forms.js"></script>
+<script src="/static/js/diagnostic_forms.js?v=9"></script>
 <script>
 (function () {
   "use strict";
@@ -235,41 +235,51 @@
     VSFDiagnostic.fillForm(document.getElementById("recModForm"), b.recommendations || {});
   }
 
-  async function saveEndpoint(path, body, isDraft) {
+  async function saveEndpoint(path, body, isDraft, btn) {
     const sid = document.getElementById("thStudentSelect").value;
+    if (!sid) {
+      VSFApp.showAlert("thAlert", "Please select a student first.", "error");
+      return;
+    }
     body.is_draft = isDraft;
-    const res = await VSFApp.apiFetch("/api/students/" + sid + path, {
-      method: "POST",
-      body: JSON.stringify(body)
+    await VSFApp.withBusy(btn, "Saving...", async function () {
+      try {
+        const res = await VSFApp.apiFetch("/api/students/" + sid + path, {
+          method: "POST",
+          body: JSON.stringify(body)
+        });
+        const d = await VSFApp.safeJson(res);
+        if (!res.ok) return VSFApp.showAlert("thAlert", d.message || "Error saving.", "error");
+        VSFApp.showAlert("thAlert", isDraft ? "Saved as draft." : d.message, "success");
+      } catch (err) {
+        VSFApp.showAlert("thAlert", err.message || "Error saving.", "error");
+      }
     });
-    const d = await res.json();
-    if (!res.ok) return VSFApp.showAlert("thAlert", d.message || "Error saving.", "error");
-    VSFApp.showAlert("thAlert", isDraft ? "Saved as draft." : d.message, "success");
   }
 
-  function submitOt(isDraft) {
+  function submitOt(isDraft, btn) {
     const body = VSFDiagnostic.collectForm(document.getElementById("otModForm"));
     body.shared_with_parent = document.getElementById("mOtShare").checked;
-    saveEndpoint("/therapy/occupational", body, isDraft);
+    saveEndpoint("/therapy/occupational", body, isDraft, btn);
   }
-  document.getElementById("otModForm").addEventListener("submit", function (e) { e.preventDefault(); submitOt(false); });
-  document.getElementById("mOtDraftBtn").addEventListener("click", function () { submitOt(true); });
+  document.getElementById("otModForm").addEventListener("submit", function (e) { e.preventDefault(); submitOt(false, e.target.querySelector('button[type="submit"]')); });
+  document.getElementById("mOtDraftBtn").addEventListener("click", function () { submitOt(true, this); });
 
-  function submitSpeech(isDraft) {
+  function submitSpeech(isDraft, btn) {
     const body = VSFDiagnostic.collectForm(document.getElementById("spModForm"));
     body.shared_with_parent = document.getElementById("mSpShare").checked;
-    saveEndpoint("/therapy/speech", body, isDraft);
+    saveEndpoint("/therapy/speech", body, isDraft, btn);
   }
-  document.getElementById("spModForm").addEventListener("submit", function (e) { e.preventDefault(); submitSpeech(false); });
-  document.getElementById("mSpDraftBtn").addEventListener("click", function () { submitSpeech(true); });
+  document.getElementById("spModForm").addEventListener("submit", function (e) { e.preventDefault(); submitSpeech(false, e.target.querySelector('button[type="submit"]')); });
+  document.getElementById("mSpDraftBtn").addEventListener("click", function () { submitSpeech(true, this); });
 
-  function submitAba(isDraft) {
+  function submitAba(isDraft, btn) {
     const body = VSFDiagnostic.collectForm(document.getElementById("abaModForm"));
     body.shared_with_parent = document.getElementById("mAbaShare").checked;
-    saveEndpoint("/therapy/aba", body, isDraft);
+    saveEndpoint("/therapy/aba", body, isDraft, btn);
   }
-  document.getElementById("abaModForm").addEventListener("submit", function (e) { e.preventDefault(); submitAba(false); });
-  document.getElementById("mAbaDraftBtn").addEventListener("click", function () { submitAba(true); });
+  document.getElementById("abaModForm").addEventListener("submit", function (e) { e.preventDefault(); submitAba(false, e.target.querySelector('button[type="submit"]')); });
+  document.getElementById("mAbaDraftBtn").addEventListener("click", function () { submitAba(true, this); });
 
   const getBt = () => ({
     therapyDate: document.getElementById("mBtDate").value,
@@ -284,8 +294,8 @@
     recommendations: document.getElementById("mBtRec").value,
     shared_with_parent: document.getElementById("mBtShare").checked
   });
-  document.getElementById("btModForm").addEventListener("submit", function (e) { e.preventDefault(); saveEndpoint("/therapy/behavioural", getBt(), false); });
-  document.getElementById("mBtDraftBtn").addEventListener("click", function () { saveEndpoint("/therapy/behavioural", getBt(), true); });
+  document.getElementById("btModForm").addEventListener("submit", function (e) { e.preventDefault(); saveEndpoint("/therapy/behavioural", getBt(), false, e.target.querySelector('button[type="submit"]')); });
+  document.getElementById("mBtDraftBtn").addEventListener("click", function () { saveEndpoint("/therapy/behavioural", getBt(), true, this); });
 
   const getSe = () => ({
     sessionDate: document.getElementById("mSeDate").value,
@@ -299,21 +309,29 @@
     recommendations: document.getElementById("mSeRec").value,
     shared_with_parent: document.getElementById("mSeShare").checked
   });
-  document.getElementById("seModForm").addEventListener("submit", function (e) { e.preventDefault(); saveEndpoint("/therapy/special_education", getSe(), false); });
-  document.getElementById("mSeDraftBtn").addEventListener("click", function () { saveEndpoint("/therapy/special_education", getSe(), true); });
+  document.getElementById("seModForm").addEventListener("submit", function (e) { e.preventDefault(); saveEndpoint("/therapy/special_education", getSe(), false, e.target.querySelector('button[type="submit"]')); });
+  document.getElementById("mSeDraftBtn").addEventListener("click", function () { saveEndpoint("/therapy/special_education", getSe(), true, this); });
 
   document.getElementById("recModForm").addEventListener("submit", function (e) {
     e.preventDefault();
-    saveEndpoint("/recommendations", VSFDiagnostic.collectForm(document.getElementById("recModForm")), false);
+    saveEndpoint("/recommendations", VSFDiagnostic.collectForm(document.getElementById("recModForm")), false, e.target.querySelector('button[type="submit"]'));
   });
   document.getElementById("mRecDraftBtn").addEventListener("click", function () {
-    saveEndpoint("/recommendations", VSFDiagnostic.collectForm(document.getElementById("recModForm")), true);
+    saveEndpoint("/recommendations", VSFDiagnostic.collectForm(document.getElementById("recModForm")), true, this);
   });
 
   document.getElementById("thPdfBtn").addEventListener("click", function () {
     const sid = document.getElementById("thStudentSelect").value;
     if (!sid) return;
-    VSFApp.downloadPdf(sid, false).then(function (f) { VSFApp.triggerDownload(f.blob, f.filename); });
+    VSFApp.withBusy(this, "Generating...", async function () {
+      try {
+        const f = await VSFApp.downloadPdf(sid, false);
+        VSFApp.triggerDownload(f.blob, f.filename);
+        VSFApp.showToast("Student PDF downloaded.", "success");
+      } catch (err) {
+        VSFApp.showAlert("thAlert", err.message, "error");
+      }
+    });
   });
 
   document.getElementById("thStudentSelect").addEventListener("change", loadSelectedStudent);
@@ -323,13 +341,24 @@
     const user = await VSFApp.requireAuth(["admin", "teacher"]);
     if (!user) return;
     VSFApp.buildShell("/therapy", user);
-    const res = await VSFApp.apiFetch("/api/students");
-    const json = await res.json();
-    const sel = document.getElementById("thStudentSelect");
-    sel.innerHTML = (json.students || []).map(function (s) {
-      return '<option value="' + s.student_id + '">' + VSFApp.escapeHtml(s.student_name) + ' (ID #' + s.student_id + ')</option>';
-    }).join("");
-    await loadSelectedStudent();
+    try {
+      const res = await VSFApp.apiFetch("/api/students");
+      const json = await VSFApp.safeJson(res);
+      const sel = document.getElementById("thStudentSelect");
+      const students = json.students || [];
+      if (!students.length) {
+        sel.innerHTML = '<option value="">No students registered yet</option>';
+        sel.disabled = true;
+        VSFApp.showAlert("thAlert", "No students registered yet. Please add a student first from the Students page.", "info");
+        return;
+      }
+      sel.innerHTML = students.map(function (s) {
+        return '<option value="' + s.student_id + '">' + VSFApp.escapeHtml(s.student_name) + ' (ID #' + s.student_id + ')</option>';
+      }).join("");
+      await loadSelectedStudent();
+    } catch (err) {
+      VSFApp.showAlert("thAlert", "Unable to load students list.", "error");
+    }
   })();
 })();
 </script>

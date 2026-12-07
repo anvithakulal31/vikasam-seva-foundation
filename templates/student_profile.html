@@ -152,7 +152,7 @@
       <div class="field"><label for="paOt">Occupational Therapy (0-100)</label><input type="number" id="paOt" min="0" max="100" step="0.5"></div>
       <div class="field"><label for="paSpeech">Speech Therapy (0-100)</label><input type="number" id="paSpeech" min="0" max="100" step="0.5"></div>
       <div class="field"><label for="paBehav">Behavioural (0-100)</label><input type="number" id="paBehav" min="0" max="100" step="0.5"></div>
-      <div class="field" style="grid-column:span 2"><label for="paSupport">Areas Requiring Additional Support</label><input type="text" id="paSupport" placeholder="Specific skills needing focus"></div>
+      <div class="field col-span-2"><label for="paSupport">Areas Requiring Additional Support</label><input type="text" id="paSupport" placeholder="Specific skills needing focus"></div>
 
       <div class="field col-span-full"><label for="paObs">Teacher Observations</label><textarea id="paObs" rows="2"></textarea></div>
       <div class="field col-span-full"><label for="paRec">Recommendations</label><textarea id="paRec" rows="2"></textarea></div>
@@ -161,7 +161,7 @@
         <label class="check-row"><input type="checkbox" id="paShareParent"><span>Share this assessment with linked parent</span></label>
         <div class="btn-row">
           <button type="button" class="btn btn-secondary btn-sm" id="paDraftBtn">Save as Draft</button>
-          <button type="submit" class="btn btn-primary btn-sm">Submit Assessment</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="paSubmitBtn">Submit Assessment</button>
         </div>
       </div>
     </form>
@@ -421,10 +421,13 @@
     <form id="docUploadForm" class="form-grid-3">
       <div class="field"><label for="docTitle">Document Title</label><input type="text" id="docTitle" required></div>
       <div class="field"><label for="docType">Category</label><select id="docType"><option>Clinical Report</option><option>Medical Record</option><option>School Report</option><option>Therapy Plan</option></select></div>
-      <div class="field"><label for="docFile">File (PDF / Image / Doc)</label><input type="file" id="docFile" required></div>
+      <div class="field">
+        <label for="docFile">File (PDF / Image / Doc)</label>
+        <input type="file" id="docFile" required>
+      </div>
       <div class="col-span-full btn-row between">
         <label class="check-row"><input type="checkbox" id="docShare"><span>Allow linked parent to view this document</span></label>
-        <button type="submit" class="btn btn-primary btn-sm">Upload Document</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="docUploadBtn">Upload Document</button>
       </div>
     </form>
   </div>
@@ -459,7 +462,7 @@
       </label>
       <div class="btn-row end mt-4">
         <button type="button" class="btn btn-outline btn-sm" id="shDeviceBtn">Share PDF via Device</button>
-        <button type="submit" class="btn btn-primary btn-sm">Share Progress with Parent</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="shPortalBtn">Share Progress with Parent</button>
       </div>
     </form>
   </div>
@@ -478,7 +481,7 @@
 
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="/static/js/diagnostic_forms.js"></script>
+<script src="/static/js/diagnostic_forms.js?v=9"></script>
 <script>
 (function () {
   "use strict";
@@ -495,13 +498,20 @@
   document.getElementById("profRecFields").innerHTML = VSFDiagnostic.buildRecommendationsHtml();
   VSFDiagnostic.wireOtherSelects(document.getElementById("speechForm"));
 
-  function switchTab(tabGroupSel, panelPrefix, btnAttr, targetId) {
+  function switchTab(tabGroupSel, panelPrefix, btnAttr, targetId, syncUrl) {
     document.querySelectorAll(tabGroupSel + " .tab-btn").forEach(function (b) {
-      b.classList.toggle("active", b.getAttribute(btnAttr) === targetId);
+      const active = b.getAttribute(btnAttr) === targetId;
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-selected", String(active));
     });
     document.querySelectorAll(panelPrefix).forEach(function (p) {
       p.classList.toggle("active", p.id === targetId);
     });
+    if (syncUrl && tabGroupSel === "#profileTabs" && window.history && window.history.replaceState) {
+      const u = new URL(window.location.href);
+      u.searchParams.set("tab", targetId);
+      window.history.replaceState(null, "", u.toString());
+    }
     requestAnimationFrame(function () {
       if (overviewChart) overviewChart.resize();
       domainCharts.forEach(function (c) { if (c) c.resize(); });
@@ -511,19 +521,19 @@
   document.getElementById("profileTabs").addEventListener("click", function (e) {
     const btn = e.target.closest("[data-ptab]");
     if (!btn) return;
-    switchTab("#profileTabs", ".tab-panel", "data-ptab", btn.getAttribute("data-ptab"));
+    switchTab("#profileTabs", ".tab-panel", "data-ptab", btn.getAttribute("data-ptab"), true);
   });
 
   document.getElementById("btnViewAllGraphs").addEventListener("click", function () {
-    switchTab("#profileTabs", ".tab-panel", "data-ptab", "tabProgress");
+    switchTab("#profileTabs", ".tab-panel", "data-ptab", "tabProgress", true);
   });
 
   document.getElementById("btnOverviewAddAssess").addEventListener("click", function () {
-    switchTab("#profileTabs", ".tab-panel", "data-ptab", "tabAssessments");
+    switchTab("#profileTabs", ".tab-panel", "data-ptab", "tabAssessments", true);
   });
 
   document.getElementById("btnJumpUploadDoc").addEventListener("click", function () {
-    switchTab("#profileTabs", ".tab-panel", "data-ptab", "tabReports");
+    switchTab("#profileTabs", ".tab-panel", "data-ptab", "tabReports", true);
   });
 
   document.getElementById("overviewReminders").addEventListener("click", function (e) {
@@ -534,7 +544,7 @@
     if (pSel && Array.from(pSel.options).some(function (o) { return o.value === periodVal; })) {
       pSel.value = periodVal;
     }
-    switchTab("#profileTabs", ".tab-panel", "data-ptab", "tabAssessments");
+    switchTab("#profileTabs", ".tab-panel", "data-ptab", "tabAssessments", true);
   });
 
   document.getElementById("therapySubTabs").addEventListener("click", function (e) {
@@ -578,15 +588,19 @@
     const completed = assessments.filter(function (a) { return !a.is_draft; });
     const labels = completed.length ? completed.map(function (a) { return a.assessment_date + " (" + (a.assessment_period || "Assess") + ")"; }) : ["No Assessments"];
 
+    const chartFont = { family: "'DM Sans', 'Manrope', sans-serif", size: 12 };
+    const gridColor = "rgba(213, 197, 161, 0.35)";
+    const tickColor = "#5D675E";
+
     const defs = [
-      { id: "chComm", key: "communication_score", label: "Communication", color: "#1b365d" },
-      { id: "chSocial", key: "social_skills_score", label: "Social Skills", color: "#1f6f8b" },
-      { id: "chLearn", key: "learning_score", label: "Learning Abilities", color: "#c88a1e" },
-      { id: "chDaily", key: "daily_living_score", label: "Daily Living", color: "#0f766e" },
-      { id: "chOt", key: "ot_score", label: "Occupational Therapy", color: "#3b82f6" },
-      { id: "chSpeech", key: "speech_score", label: "Speech & Language", color: "#6366f1" },
-      { id: "chBehav", key: "behavioural_score", label: "Behavioural", color: "#b45309" },
-      { id: "chOverall", key: "overall_score", label: "Overall Progress", color: "#15803d" }
+      { id: "chComm", key: "communication_score", label: "Communication", color: "#183D32" },
+      { id: "chSocial", key: "social_skills_score", label: "Social Skills", color: "#879B83" },
+      { id: "chLearn", key: "learning_score", label: "Learning Abilities", color: "#B9755D" },
+      { id: "chDaily", key: "daily_living_score", label: "Daily Living", color: "#4D7465" },
+      { id: "chOt", key: "ot_score", label: "Occupational Therapy", color: "#A17F53" },
+      { id: "chSpeech", key: "speech_score", label: "Speech & Language", color: "#343B35" },
+      { id: "chBehav", key: "behavioural_score", label: "Behavioural", color: "#9E5C46" },
+      { id: "chOverall", key: "overall_score", label: "Overall Progress", color: "#183D32" }
     ];
 
     // Individual student overview graph directly on Tab 1 (View Details landing tab)
@@ -615,8 +629,11 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { position: "bottom" } },
-          scales: { y: { beginAtZero: true, max: 100 } }
+          plugins: { legend: { position: "bottom", labels: { color: "#343B35", font: chartFont } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: tickColor, font: chartFont } },
+            y: { beginAtZero: true, max: 100, grid: { color: gridColor }, ticks: { color: tickColor, font: chartFont } }
+          }
         }
       });
     } else {
@@ -625,11 +642,11 @@
       const snapValues = [];
       const snapColors = [];
       const domainMap = {
-        communication: { label: "Communication", color: "#1b365d" },
-        social: { label: "Social Skills", color: "#1f6f8b" },
-        learning: { label: "Learning Abilities", color: "#c88a1e" },
-        daily_living: { label: "Daily Living", color: "#0f766e" },
-        behavioural: { label: "Behavioural", color: "#b45309" }
+        communication: { label: "Communication", color: "#183D32" },
+        social: { label: "Social Skills", color: "#879B83" },
+        learning: { label: "Learning Abilities", color: "#B9755D" },
+        daily_living: { label: "Daily Living", color: "#4D7465" },
+        behavioural: { label: "Behavioural", color: "#9E5C46" }
       };
       (bundle.domain_assessments || []).forEach(function (item) {
         if (item.score != null && domainMap[item.domain_key]) {
@@ -639,10 +656,10 @@
         }
       });
       [
-        { obj: bundle.occupational_therapy, label: "Occupational Therapy", color: "#3b82f6" },
-        { obj: bundle.speech_language, label: "Speech & Language", color: "#6366f1" },
-        { obj: bundle.behavioural_therapy, label: "Behavioural Therapy", color: "#b45309" },
-        { obj: bundle.special_education, label: "Special Education", color: "#15803d" }
+        { obj: bundle.occupational_therapy, label: "Occupational Therapy", color: "#A17F53" },
+        { obj: bundle.speech_language, label: "Speech & Language", color: "#343B35" },
+        { obj: bundle.behavioural_therapy, label: "Behavioural Therapy", color: "#B9755D" },
+        { obj: bundle.special_education, label: "Special Education", color: "#183D32" }
       ].forEach(function (t) {
         if (t.obj && t.obj.progress_score != null) {
           snapLabels.push(t.label);
@@ -664,8 +681,8 @@
           datasets: [{
             label: "Recorded Score (0–100)",
             data: snapValues.length ? snapValues : [0],
-            backgroundColor: snapColors.length ? snapColors : ["#cbd5e1"],
-            borderRadius: 6,
+            backgroundColor: snapColors.length ? snapColors : ["#D5C5A1"],
+            borderRadius: 8,
             maxBarThickness: 48
           }]
         },
@@ -673,7 +690,10 @@
           responsive: true,
           maintainAspectRatio: false,
           plugins: { legend: { display: false } },
-          scales: { y: { beginAtZero: true, max: 100 } }
+          scales: {
+            x: { grid: { display: false }, ticks: { color: tickColor, font: chartFont } },
+            y: { beginAtZero: true, max: 100, grid: { color: gridColor }, ticks: { color: tickColor, font: chartFont } }
+          }
         }
       });
     }
@@ -698,7 +718,10 @@
           responsive: true,
           maintainAspectRatio: false,
           plugins: { legend: { display: false } },
-          scales: { y: { beginAtZero: true, max: 100 } }
+          scales: {
+            x: { grid: { display: false }, ticks: { color: tickColor, font: chartFont } },
+            y: { beginAtZero: true, max: 100, grid: { color: gridColor }, ticks: { color: tickColor, font: chartFont } }
+          }
         }
       }));
     });
@@ -983,66 +1006,93 @@
   document.getElementById("periodCompareSelect").addEventListener("change", loadProfile);
 
   // Periodic Assessment submit / draft
-  async function savePeriodicAssessment(isDraft) {
-    const res = await VSFApp.apiFetch("/api/students/" + STUDENT_ID + "/assessments", {
-      method: "POST",
-      body: JSON.stringify({
-        assessment_date: document.getElementById("paDate").value,
-        assessment_period: document.getElementById("paPeriod").value,
-        next_assessment_date: document.getElementById("paNextDate").value || null,
-        communication_score: document.getElementById("paComm").value,
-        social_skills_score: document.getElementById("paSocial").value,
-        learning_score: document.getElementById("paLearn").value,
-        daily_living_score: document.getElementById("paDaily").value,
-        ot_score: document.getElementById("paOt").value,
-        speech_score: document.getElementById("paSpeech").value,
-        behavioural_score: document.getElementById("paBehav").value,
-        areas_support: document.getElementById("paSupport").value.trim(),
-        teacher_observations: document.getElementById("paObs").value.trim(),
-        recommendations: document.getElementById("paRec").value.trim(),
-        shared_with_parent: document.getElementById("paShareParent").checked,
-        is_draft: isDraft
-      })
+  async function savePeriodicAssessment(isDraft, btn) {
+    await VSFApp.withBusy(btn, "Saving...", async function () {
+      try {
+        const res = await VSFApp.apiFetch("/api/students/" + STUDENT_ID + "/assessments", {
+          method: "POST",
+          body: JSON.stringify({
+            assessment_date: document.getElementById("paDate").value,
+            assessment_period: document.getElementById("paPeriod").value,
+            next_assessment_date: document.getElementById("paNextDate").value || null,
+            communication_score: document.getElementById("paComm").value,
+            social_skills_score: document.getElementById("paSocial").value,
+            learning_score: document.getElementById("paLearn").value,
+            daily_living_score: document.getElementById("paDaily").value,
+            ot_score: document.getElementById("paOt").value,
+            speech_score: document.getElementById("paSpeech").value,
+            behavioural_score: document.getElementById("paBehav").value,
+            areas_support: document.getElementById("paSupport").value.trim(),
+            teacher_observations: document.getElementById("paObs").value.trim(),
+            recommendations: document.getElementById("paRec").value.trim(),
+            shared_with_parent: document.getElementById("paShareParent").checked,
+            is_draft: isDraft
+          })
+        });
+        const d = await VSFApp.safeJson(res);
+        if (!res.ok) return VSFApp.showAlert("profileAlert", d.message || "Error saving assessment.", "error");
+        VSFApp.showAlert("profileAlert", isDraft ? "Assessment saved as draft." : "Assessment saved & reminders updated.", "success");
+        VSFApp.refreshReminderBadge();
+        await loadProfile();
+      } catch (err) {
+        VSFApp.showAlert("profileAlert", err.message || "Error saving assessment.", "error");
+      }
     });
-    const d = await res.json();
-    if (!res.ok) return VSFApp.showAlert("profileAlert", d.message || "Error saving assessment.", "error");
-    VSFApp.showAlert("profileAlert", isDraft ? "Assessment saved as draft." : "Assessment saved & reminders updated.", "success");
-    await loadProfile();
   }
-  document.getElementById("periodicAssessForm").addEventListener("submit", function (e) { e.preventDefault(); savePeriodicAssessment(false); });
-  document.getElementById("paDraftBtn").addEventListener("click", function () { savePeriodicAssessment(true); });
+  document.getElementById("periodicAssessForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    savePeriodicAssessment(false, document.getElementById("paSubmitBtn"));
+  });
+  document.getElementById("paDraftBtn").addEventListener("click", function () {
+    savePeriodicAssessment(true, this);
+  });
 
   // Domain assessment save / draft
-  async function saveDomain(isDraft) {
-    const res = await VSFApp.apiFetch("/api/students/" + STUDENT_ID + "/domain-assessment", {
-      method: "POST",
-      body: JSON.stringify({
-        domainKey: activeDomainKey,
-        assessmentDate: document.getElementById("domDate").value,
-        score: document.getElementById("domScore").value,
-        strengths: document.getElementById("domStrengths").value,
-        challenges: document.getElementById("domChallenges").value,
-        observations: document.getElementById("domObs").value,
-        strategies: document.getElementById("domStrat").value,
-        recommendations: document.getElementById("domRec").value,
-        is_draft: isDraft
-      })
+  async function saveDomain(isDraft, btn) {
+    await VSFApp.withBusy(btn, "Saving...", async function () {
+      try {
+        const res = await VSFApp.apiFetch("/api/students/" + STUDENT_ID + "/domain-assessment", {
+          method: "POST",
+          body: JSON.stringify({
+            domainKey: activeDomainKey,
+            assessmentDate: document.getElementById("domDate").value,
+            score: document.getElementById("domScore").value,
+            strengths: document.getElementById("domStrengths").value,
+            challenges: document.getElementById("domChallenges").value,
+            observations: document.getElementById("domObs").value,
+            strategies: document.getElementById("domStrat").value,
+            recommendations: document.getElementById("domRec").value,
+            is_draft: isDraft
+          })
+        });
+        const d = await VSFApp.safeJson(res);
+        if (!res.ok) return VSFApp.showAlert("profileAlert", d.message || "Could not save domain assessment.", "error");
+        VSFApp.showAlert("profileAlert", d.message, "success");
+        await loadProfile();
+      } catch (err) {
+        VSFApp.showAlert("profileAlert", err.message || "Could not save domain assessment.", "error");
+      }
     });
-    const d = await res.json();
-    if (!res.ok) return VSFApp.showAlert("profileAlert", d.message || "Could not save domain assessment.", "error");
-    VSFApp.showAlert("profileAlert", d.message, "success");
-    await loadProfile();
   }
-  document.getElementById("domainForm").addEventListener("submit", function (e) { e.preventDefault(); saveDomain(false); });
-  document.getElementById("domDraftBtn").addEventListener("click", function () { saveDomain(true); });
+  document.getElementById("domainForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    saveDomain(false, e.target.querySelector('button[type="submit"]'));
+  });
+  document.getElementById("domDraftBtn").addEventListener("click", function () { saveDomain(true, this); });
 
   // Therapy saves
-  async function postModule(path, body, msg) {
-    const res = await VSFApp.apiFetch(path, { method: "POST", body: JSON.stringify(body) });
-    const d = await res.json();
-    if (!res.ok) return VSFApp.showAlert("profileAlert", d.message || "Save failed.", "error");
-    VSFApp.showAlert("profileAlert", msg || d.message, "success");
-    await loadProfile();
+  async function postModule(path, body, msg, btn) {
+    await VSFApp.withBusy(btn, "Saving...", async function () {
+      try {
+        const res = await VSFApp.apiFetch(path, { method: "POST", body: JSON.stringify(body) });
+        const d = await VSFApp.safeJson(res);
+        if (!res.ok) return VSFApp.showAlert("profileAlert", d.message || "Save failed.", "error");
+        VSFApp.showAlert("profileAlert", msg || d.message, "success");
+        await loadProfile();
+      } catch (err) {
+        VSFApp.showAlert("profileAlert", err.message || "Save failed.", "error");
+      }
+    });
   }
 
   function otPayload(isDraft) {
@@ -1051,8 +1101,8 @@
     p.is_draft = isDraft;
     return p;
   }
-  document.getElementById("otForm").addEventListener("submit", function (e) { e.preventDefault(); postModule("/api/students/" + STUDENT_ID + "/therapy/occupational", otPayload(false)); });
-  document.getElementById("otDraftBtn").addEventListener("click", function () { postModule("/api/students/" + STUDENT_ID + "/therapy/occupational", otPayload(true), "OT saved as draft."); });
+  document.getElementById("otForm").addEventListener("submit", function (e) { e.preventDefault(); postModule("/api/students/" + STUDENT_ID + "/therapy/occupational", otPayload(false), null, e.target.querySelector('button[type="submit"]')); });
+  document.getElementById("otDraftBtn").addEventListener("click", function () { postModule("/api/students/" + STUDENT_ID + "/therapy/occupational", otPayload(true), "OT saved as draft.", this); });
 
   function speechPayload(isDraft) {
     const p = VSFDiagnostic.collectForm(document.getElementById("speechForm"));
@@ -1060,8 +1110,8 @@
     p.is_draft = isDraft;
     return p;
   }
-  document.getElementById("speechForm").addEventListener("submit", function (e) { e.preventDefault(); postModule("/api/students/" + STUDENT_ID + "/therapy/speech", speechPayload(false)); });
-  document.getElementById("spDraftBtn").addEventListener("click", function () { postModule("/api/students/" + STUDENT_ID + "/therapy/speech", speechPayload(true), "Speech saved as draft."); });
+  document.getElementById("speechForm").addEventListener("submit", function (e) { e.preventDefault(); postModule("/api/students/" + STUDENT_ID + "/therapy/speech", speechPayload(false), null, e.target.querySelector('button[type="submit"]')); });
+  document.getElementById("spDraftBtn").addEventListener("click", function () { postModule("/api/students/" + STUDENT_ID + "/therapy/speech", speechPayload(true), "Speech saved as draft.", this); });
 
   function abaPayload(isDraft) {
     const p = VSFDiagnostic.collectForm(document.getElementById("abaForm"));
@@ -1069,19 +1119,19 @@
     p.is_draft = isDraft;
     return p;
   }
-  document.getElementById("abaForm").addEventListener("submit", function (e) { e.preventDefault(); postModule("/api/students/" + STUDENT_ID + "/therapy/aba", abaPayload(false)); });
-  document.getElementById("abaDraftBtn").addEventListener("click", function () { postModule("/api/students/" + STUDENT_ID + "/therapy/aba", abaPayload(true), "ABA saved as draft."); });
+  document.getElementById("abaForm").addEventListener("submit", function (e) { e.preventDefault(); postModule("/api/students/" + STUDENT_ID + "/therapy/aba", abaPayload(false), null, e.target.querySelector('button[type="submit"]')); });
+  document.getElementById("abaDraftBtn").addEventListener("click", function () { postModule("/api/students/" + STUDENT_ID + "/therapy/aba", abaPayload(true), "ABA saved as draft.", this); });
 
   document.getElementById("recForm").addEventListener("submit", function (e) {
     e.preventDefault();
     const p = VSFDiagnostic.collectForm(document.getElementById("recForm"));
     p.is_draft = false;
-    postModule("/api/students/" + STUDENT_ID + "/recommendations", p);
+    postModule("/api/students/" + STUDENT_ID + "/recommendations", p, null, e.target.querySelector('button[type="submit"]'));
   });
   document.getElementById("recDraftBtn").addEventListener("click", function () {
     const p = VSFDiagnostic.collectForm(document.getElementById("recForm"));
     p.is_draft = true;
-    postModule("/api/students/" + STUDENT_ID + "/recommendations", p, "Recommendations saved as draft.");
+    postModule("/api/students/" + STUDENT_ID + "/recommendations", p, "Recommendations saved as draft.", this);
   });
 
   function behavPayload(isDraft) {
@@ -1100,8 +1150,8 @@
       is_draft: isDraft
     };
   }
-  document.getElementById("behavForm").addEventListener("submit", function (e) { e.preventDefault(); postModule("/api/students/" + STUDENT_ID + "/therapy/behavioural", behavPayload(false)); });
-  document.getElementById("btDraftBtn").addEventListener("click", function () { postModule("/api/students/" + STUDENT_ID + "/therapy/behavioural", behavPayload(true), "Behavioural therapy saved as draft."); });
+  document.getElementById("behavForm").addEventListener("submit", function (e) { e.preventDefault(); postModule("/api/students/" + STUDENT_ID + "/therapy/behavioural", behavPayload(false), null, e.target.querySelector('button[type="submit"]')); });
+  document.getElementById("btDraftBtn").addEventListener("click", function () { postModule("/api/students/" + STUDENT_ID + "/therapy/behavioural", behavPayload(true), "Behavioural therapy saved as draft.", this); });
 
   function spedPayload(isDraft) {
     return {
@@ -1118,8 +1168,8 @@
       is_draft: isDraft
     };
   }
-  document.getElementById("spedForm").addEventListener("submit", function (e) { e.preventDefault(); postModule("/api/students/" + STUDENT_ID + "/therapy/special_education", spedPayload(false)); });
-  document.getElementById("seDraftBtn").addEventListener("click", function () { postModule("/api/students/" + STUDENT_ID + "/therapy/special_education", spedPayload(true), "Special education saved as draft."); });
+  document.getElementById("spedForm").addEventListener("submit", function (e) { e.preventDefault(); postModule("/api/students/" + STUDENT_ID + "/therapy/special_education", spedPayload(false), null, e.target.querySelector('button[type="submit"]')); });
+  document.getElementById("seDraftBtn").addEventListener("click", function () { postModule("/api/students/" + STUDENT_ID + "/therapy/special_education", spedPayload(true), "Special education saved as draft.", this); });
 
   // History saves
   document.querySelectorAll("[data-save-case]").forEach(function (btn) {
@@ -1146,7 +1196,7 @@
         currentMedication: document.getElementById("mhCurrent").value,
         medicalNotes: document.getElementById("mhNotes").value,
         is_draft: isDraft
-      }, isDraft ? "History saved as draft." : "History saved successfully.");
+      }, isDraft ? "History saved as draft." : "History saved successfully.", btn);
     });
   });
 
@@ -1163,8 +1213,8 @@
       is_draft: isDraft
     };
   }
-  document.getElementById("devHistForm").addEventListener("submit", function (e) { e.preventDefault(); postModule("/api/students/" + STUDENT_ID + "/history/developmental", devPayload(false)); });
-  document.getElementById("dhDraftBtn").addEventListener("click", function () { postModule("/api/students/" + STUDENT_ID + "/history/developmental", devPayload(true), "Developmental history saved as draft."); });
+  document.getElementById("devHistForm").addEventListener("submit", function (e) { e.preventDefault(); postModule("/api/students/" + STUDENT_ID + "/history/developmental", devPayload(false), null, e.target.querySelector('button[type="submit"]')); });
+  document.getElementById("dhDraftBtn").addEventListener("click", function () { postModule("/api/students/" + STUDENT_ID + "/history/developmental", devPayload(true), "Developmental history saved as draft.", this); });
 
   function eduPayload(isDraft) {
     return {
@@ -1178,80 +1228,105 @@
       is_draft: isDraft
     };
   }
-  document.getElementById("eduHistForm").addEventListener("submit", function (e) { e.preventDefault(); postModule("/api/students/" + STUDENT_ID + "/history/educational", eduPayload(false)); });
-  document.getElementById("ehDraftBtn").addEventListener("click", function () { postModule("/api/students/" + STUDENT_ID + "/history/educational", eduPayload(true), "Educational history saved as draft."); });
+  document.getElementById("eduHistForm").addEventListener("submit", function (e) { e.preventDefault(); postModule("/api/students/" + STUDENT_ID + "/history/educational", eduPayload(false), null, e.target.querySelector('button[type="submit"]')); });
+  document.getElementById("ehDraftBtn").addEventListener("click", function () { postModule("/api/students/" + STUDENT_ID + "/history/educational", eduPayload(true), "Educational history saved as draft.", this); });
 
   // PDF Download / Print
-  async function handlePdf(inline) {
-    try {
-      const f = await VSFApp.downloadPdf(STUDENT_ID, inline);
-      if (inline) {
-        const url = URL.createObjectURL(f.blob);
-        window.open(url, "_blank", "noopener");
-      } else {
-        VSFApp.triggerDownload(f.blob, f.filename);
+  async function handlePdf(inline, btn) {
+    await VSFApp.withBusy(btn, inline ? "Opening PDF..." : "Generating PDF...", async function () {
+      try {
+        const f = await VSFApp.downloadPdf(STUDENT_ID, inline);
+        if (inline) {
+          const url = URL.createObjectURL(f.blob);
+          const win = window.open(url, "_blank", "noopener");
+          if (!win) {
+            VSFApp.triggerDownload(f.blob, f.filename);
+            VSFApp.showToast("Popup blocked by browser — downloaded PDF instead.", "info");
+          }
+          setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+        } else {
+          VSFApp.triggerDownload(f.blob, f.filename);
+          VSFApp.showToast("PDF report downloaded.", "success");
+        }
+      } catch (err) {
+        VSFApp.showAlert("profileAlert", err.message, "error");
       }
-    } catch (err) {
-      VSFApp.showAlert("profileAlert", err.message, "error");
-    }
+    });
   }
-  document.getElementById("downloadPdfBtn").addEventListener("click", function () { handlePdf(false); });
-  document.getElementById("repDownloadBtn").addEventListener("click", function () { handlePdf(false); });
-  document.getElementById("printPdfBtn").addEventListener("click", function () { handlePdf(true); });
-  document.getElementById("repPrintBtn").addEventListener("click", function () { handlePdf(true); });
+  document.getElementById("downloadPdfBtn").addEventListener("click", function () { handlePdf(false, this); });
+  document.getElementById("repDownloadBtn").addEventListener("click", function () { handlePdf(false, this); });
+  document.getElementById("printPdfBtn").addEventListener("click", function () { handlePdf(true, this); });
+  document.getElementById("repPrintBtn").addEventListener("click", function () { handlePdf(true, this); });
 
-  // Document upload
   document.getElementById("docUploadForm").addEventListener("submit", async function (e) {
     e.preventDefault();
-    const fd = new FormData();
-    fd.append("title", document.getElementById("docTitle").value.trim());
-    fd.append("doc_type", document.getElementById("docType").value);
-    fd.append("shared_with_parent", document.getElementById("docShare").checked ? "1" : "0");
-    fd.append("file", document.getElementById("docFile").files[0]);
-    const res = await VSFApp.apiFetch("/api/students/" + STUDENT_ID + "/documents", { method: "POST", body: fd });
-    const d = await res.json();
-    if (!res.ok) return VSFApp.showAlert("profileAlert", d.message || "Upload failed.", "error");
-    e.target.reset();
-    VSFApp.showAlert("profileAlert", "Document uploaded.", "success");
-    await loadProfile();
+    const file = document.getElementById("docFile").files[0];
+    if (!file) return;
+    const btn = document.getElementById("docUploadBtn");
+    await VSFApp.withBusy(btn, "", async function () {
+      try {
+        const fd = new FormData();
+        fd.append("title", document.getElementById("docTitle").value.trim());
+        fd.append("doc_type", document.getElementById("docType").value);
+        fd.append("shared_with_parent", document.getElementById("docShare").checked ? "1" : "0");
+        fd.append("file", file);
+        const res = await VSFApp.apiFetch("/api/students/" + STUDENT_ID + "/documents", { method: "POST", body: fd });
+        const d = await VSFApp.safeJson(res);
+        if (!res.ok) return VSFApp.showAlert("profileAlert", d.message || "Upload failed.", "error");
+        e.target.reset();
+        VSFApp.showAlert("profileAlert", "Document uploaded.", "success");
+        await loadProfile();
+      } catch (err) {
+        VSFApp.showAlert("profileAlert", err.message || "Upload failed.", "error");
+      }
+    });
   });
 
   // Share Progress with Parent
-  async function submitShare(channel) {
+  async function submitShare(channel, btn) {
     if (!document.getElementById("shConfirm").checked) {
       VSFApp.showAlert("profileAlert", "Please check the confirmation box before sharing.", "error");
       return;
     }
     const sections = Array.from(document.querySelectorAll(".sh-sec:checked")).map(function (c) { return c.value; });
-    const res = await VSFApp.apiFetch("/api/students/" + STUDENT_ID + "/share-progress", {
-      method: "POST",
-      body: JSON.stringify({
-        confirmed: true,
-        expected_student_id: STUDENT_ID,
-        recipient_name: document.getElementById("shParentName").value.trim(),
-        recipient_contact: document.getElementById("shParentContact").value.trim(),
-        summary: document.getElementById("shSummary").value.trim(),
-        sections: sections,
-        channel: channel
-      })
-    });
-    const d = await res.json();
-    if (!res.ok) return VSFApp.showAlert("profileAlert", d.message || "Share failed.", "error");
-    VSFApp.showAlert("profileAlert", d.message, "success");
-    await loadProfile();
+    await VSFApp.withBusy(btn, "Sharing...", async function () {
+      try {
+        const res = await VSFApp.apiFetch("/api/students/" + STUDENT_ID + "/share-progress", {
+          method: "POST",
+          body: JSON.stringify({
+            confirmed: true,
+            expected_student_id: STUDENT_ID,
+            recipient_name: document.getElementById("shParentName").value.trim(),
+            recipient_contact: document.getElementById("shParentContact").value.trim(),
+            summary: document.getElementById("shSummary").value.trim(),
+            sections: sections,
+            channel: channel
+          })
+        });
+        const d = await VSFApp.safeJson(res);
+        if (!res.ok) return VSFApp.showAlert("profileAlert", d.message || "Share failed.", "error");
+        VSFApp.showAlert("profileAlert", d.message, "success");
+        await loadProfile();
 
-    if (channel === "device_share") {
-      const f = await VSFApp.downloadPdf(STUDENT_ID, false);
-      const pdfFile = new File([f.blob], f.filename, { type: "application/pdf" });
-      if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
-        await navigator.share({ title: "Vikasam Seva Foundation Report", files: [pdfFile] });
-      } else {
-        VSFApp.triggerDownload(f.blob, f.filename);
+        if (channel === "device_share") {
+          const f = await VSFApp.downloadPdf(STUDENT_ID, false);
+          const pdfFile = new File([f.blob], f.filename, { type: "application/pdf" });
+          if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+            await navigator.share({ title: "Vikasam Seva Foundation Report", files: [pdfFile] });
+          } else {
+            VSFApp.triggerDownload(f.blob, f.filename);
+          }
+        }
+      } catch (err) {
+        VSFApp.showAlert("profileAlert", err.message || "Share failed.", "error");
       }
-    }
+    });
   }
-  document.getElementById("shareProgressForm").addEventListener("submit", function (e) { e.preventDefault(); submitShare("parent_portal"); });
-  document.getElementById("shDeviceBtn").addEventListener("click", function () { submitShare("device_share"); });
+  document.getElementById("shareProgressForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    submitShare("parent_portal", document.getElementById("shPortalBtn"));
+  });
+  document.getElementById("shDeviceBtn").addEventListener("click", function () { submitShare("device_share", this); });
 
   (async function init() {
     VSFApp.wireShellControls();
@@ -1266,7 +1341,7 @@
       document.getElementById("staffQuickActions").innerHTML =
         '<button type="button" class="btn btn-gold btn-sm" id="jumpShareBtn">Share Progress with Parent</button>';
       document.getElementById("jumpShareBtn").addEventListener("click", function () {
-        switchTab("#profileTabs", ".tab-panel", "data-ptab", "tabShared");
+        switchTab("#profileTabs", ".tab-panel", "data-ptab", "tabShared", true);
       });
     }
 
@@ -1281,7 +1356,7 @@
     }
     if (reqTab && document.getElementById(reqTab)) {
       if (!(currentUser.role === "parent" && reqTab === "tabCaseHistory")) {
-        switchTab("#profileTabs", ".tab-panel", "data-ptab", reqTab);
+        switchTab("#profileTabs", ".tab-panel", "data-ptab", reqTab, false);
       }
     }
 

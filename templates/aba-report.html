@@ -42,7 +42,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/diagnostic_forms.js"></script>
+<script src="/static/js/diagnostic_forms.js?v=9"></script>
 <script>
 (function () {
   "use strict";
@@ -50,29 +50,38 @@
   const form = document.getElementById("abaForm");
   document.getElementById("abaFieldsMount").innerHTML = VSFDiagnostic.buildAbaHtml();
 
-  async function save(isDraft, dest) {
-    if (!activeSid) return;
+  async function save(isDraft, dest, btn) {
+    if (!activeSid) {
+      VSFApp.showAlert("diagAlert", "Please select a student first.", "error");
+      return;
+    }
     const payload = VSFDiagnostic.collectForm(form);
     payload.shared_with_parent = document.getElementById("abaShare").checked;
     payload.is_draft = isDraft;
-    const res = await VSFApp.apiFetch("/api/students/" + activeSid + "/therapy/aba", {
-      method: "POST",
-      body: JSON.stringify(payload)
+    await VSFApp.withBusy(btn, "Saving...", async function () {
+      try {
+        const res = await VSFApp.apiFetch("/api/students/" + activeSid + "/therapy/aba", {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        const d = await VSFApp.safeJson(res);
+        if (!res.ok) return VSFApp.showAlert("diagAlert", d.message || "Error saving ABA report.", "error");
+        if (isDraft) {
+          VSFApp.showAlert("diagAlert", "ABA report saved as draft.", "success");
+        } else if (dest === "signoff") {
+          window.location.href = "/recommendations-team-signoff?student_id=" + activeSid;
+        } else {
+          window.location.href = "/dashboard";
+        }
+      } catch (err) {
+        VSFApp.showAlert("diagAlert", err.message || "Error saving ABA report.", "error");
+      }
     });
-    const d = await res.json();
-    if (!res.ok) return VSFApp.showAlert("diagAlert", d.message || "Error saving ABA report.", "error");
-    if (isDraft) {
-      VSFApp.showAlert("diagAlert", "ABA report saved as draft.", "success");
-    } else if (dest === "signoff") {
-      window.location.href = "/recommendations-team-signoff?student_id=" + activeSid;
-    } else {
-      window.location.href = "/dashboard";
-    }
   }
 
-  form.addEventListener("submit", function (e) { e.preventDefault(); save(false, "dashboard"); });
-  document.getElementById("nextRecBtn").addEventListener("click", function () { save(false, "signoff"); });
-  document.getElementById("draftBtn").addEventListener("click", function () { save(true); });
+  form.addEventListener("submit", function (e) { e.preventDefault(); save(false, "dashboard", e.target.querySelector('button[type="submit"]')); });
+  document.getElementById("nextRecBtn").addEventListener("click", function () { save(false, "signoff", this); });
+  document.getElementById("draftBtn").addEventListener("click", function () { save(true, null, this); });
 
   (async function init() {
     VSFApp.wireShellControls();

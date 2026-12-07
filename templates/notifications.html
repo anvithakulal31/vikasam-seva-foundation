@@ -37,7 +37,7 @@
       <input type="text" id="remMsg" placeholder="Leave blank for automatic message">
     </div>
     <div class="col-span-full btn-row end">
-      <button type="submit" class="btn btn-primary btn-sm">Save Reminder</button>
+      <button type="submit" class="btn btn-primary btn-sm" id="remSubmitBtn">Save Reminder</button>
     </div>
   </form>
 </section>
@@ -126,14 +126,19 @@
   }
 
   async function loadAll() {
-    const res = await VSFApp.apiFetch("/api/reminders");
-    const data = await res.json();
-    if (!res.ok) {
-      VSFApp.showAlert("remAlert", data.message || "Could not load reminders.", "error");
-      return;
+    try {
+      const res = await VSFApp.apiFetch("/api/reminders");
+      const data = await VSFApp.safeJson(res);
+      if (!res.ok) {
+        VSFApp.showAlert("remAlert", data.message || "Could not load reminders.", "error");
+        return;
+      }
+      allReminders = data.reminders || [];
+      renderTable();
+      VSFApp.refreshReminderBadge();
+    } catch (err) {
+      VSFApp.showAlert("remAlert", err.message || "Could not load reminders.", "error");
     }
-    allReminders = data.reminders || [];
-    renderTable();
   }
 
   document.getElementById("remFilter").addEventListener("change", renderTable);
@@ -142,32 +147,52 @@
     const btn = e.target.closest("[data-complete]");
     if (!btn) return;
     const rid = btn.getAttribute("data-complete");
-    const res = await VSFApp.apiFetch("/api/reminders/" + rid + "/complete", { method: "POST" });
-    if (res.ok) {
-      VSFApp.showAlert("remAlert", "Reminder marked as completed.", "success");
-      await loadAll();
-    }
+    await VSFApp.withBusy(btn, "Updating...", async function () {
+      try {
+        const res = await VSFApp.apiFetch("/api/reminders/" + rid + "/complete", { method: "POST" });
+        const d = await VSFApp.safeJson(res);
+        if (!res.ok) {
+          VSFApp.showAlert("remAlert", d.message || "Could not update reminder.", "error");
+          return;
+        }
+        VSFApp.showAlert("remAlert", "Reminder marked as completed.", "success");
+        await loadAll();
+      } catch (err) {
+        VSFApp.showAlert("remAlert", err.message || "Could not update reminder.", "error");
+      }
+    });
   });
 
   document.getElementById("scheduleForm").addEventListener("submit", async function (e) {
     e.preventDefault();
     const sid = document.getElementById("remStudent").value;
-    const res = await VSFApp.apiFetch("/api/students/" + sid + "/reminders", {
-      method: "POST",
-      body: JSON.stringify({
-        due_date: document.getElementById("remDate").value,
-        reminder_type: document.getElementById("remType").value,
-        message: document.getElementById("remMsg").value.trim()
-      })
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      VSFApp.showAlert("remAlert", data.message || "Could not schedule reminder.", "error");
+    if (!sid) {
+      VSFApp.showAlert("remAlert", "Please select a student first.", "error");
       return;
     }
-    VSFApp.showAlert("remAlert", data.message, "success");
-    document.getElementById("remMsg").value = "";
-    await loadAll();
+    const btn = document.getElementById("remSubmitBtn");
+    await VSFApp.withBusy(btn, "Saving...", async function () {
+      try {
+        const res = await VSFApp.apiFetch("/api/students/" + sid + "/reminders", {
+          method: "POST",
+          body: JSON.stringify({
+            due_date: document.getElementById("remDate").value,
+            reminder_type: document.getElementById("remType").value,
+            message: document.getElementById("remMsg").value.trim()
+          })
+        });
+        const data = await VSFApp.safeJson(res);
+        if (!res.ok) {
+          VSFApp.showAlert("remAlert", data.message || "Could not schedule reminder.", "error");
+          return;
+        }
+        VSFApp.showAlert("remAlert", data.message, "success");
+        document.getElementById("remMsg").value = "";
+        await loadAll();
+      } catch (err) {
+        VSFApp.showAlert("remAlert", err.message || "Could not schedule reminder.", "error");
+      }
+    });
   });
 
   (async function init() {
@@ -179,12 +204,20 @@
 
     if (userRole === "admin" || userRole === "teacher") {
       document.getElementById("scheduleCard").style.display = "block";
-      const sRes = await VSFApp.apiFetch("/api/students");
-      const sJson = await sRes.json();
-      const sel = document.getElementById("remStudent");
-      sel.innerHTML = (sJson.students || []).map(function (s) {
-        return '<option value="' + s.student_id + '">' + VSFApp.escapeHtml(s.student_name) + ' (ID #' + s.student_id + ')</option>';
-      }).join("");
+      try {
+        const sRes = await VSFApp.apiFetch("/api/students");
+        const sJson = await VSFApp.safeJson(sRes);
+        const sel = document.getElementById("remStudent");
+        const students = sJson.students || [];
+        if (!students.length) {
+          sel.innerHTML = '<option value="">No students registered yet</option>';
+          sel.disabled = true;
+        } else {
+          sel.innerHTML = students.map(function (s) {
+            return '<option value="' + s.student_id + '">' + VSFApp.escapeHtml(s.student_name) + ' (ID #' + s.student_id + ')</option>';
+          }).join("");
+        }
+      } catch (e) {}
     }
     await loadAll();
   })();

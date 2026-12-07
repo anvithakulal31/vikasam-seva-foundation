@@ -6,8 +6,8 @@
   <title>{% block title %}Portal{% endblock %} · Vikasam Seva Foundation</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Kannada:wght@400;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
-  <link rel="stylesheet" href="/static/css/app.css?v=7">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Manrope:wght@500;600;700;800&family=Noto+Sans+Kannada:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="/static/css/app.css?v=9">
   {% block head_extra %}{% endblock %}
 </head>
 <body>
@@ -33,7 +33,7 @@
   <div class="main-area">
     <header class="topbar">
       <div class="topbar-left">
-        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle navigation">&#9776;</button>
+        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle navigation" aria-expanded="false">&#9776;</button>
         <h1 class="foundation-heading">Vikasam Seva Foundation</h1>
       </div>
       <div class="topbar-right">
@@ -54,7 +54,9 @@
   </div>
 </div>
 
-<script src="/static/js/app.js?v=7"></script>
+<button type="button" class="back-to-top" id="backToTopBtn" aria-label="Back to top" title="Back to top">&#8593;</button>
+
+<script src="/static/js/app.js?v=9"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

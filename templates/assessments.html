@@ -42,7 +42,7 @@
       <label class="check-row"><input type="checkbox" id="qaShare"><span>Share with linked parent</span></label>
       <div class="btn-row">
         <button type="button" class="btn btn-secondary btn-sm" id="qaDraftBtn">Save as Draft</button>
-        <button type="submit" class="btn btn-primary btn-sm">Submit Assessment</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="qaSubmitBtn">Submit Assessment</button>
       </div>
     </div>
   </form>
@@ -69,64 +69,80 @@
   "use strict";
 
   async function loadPage() {
-    const [stRes, prRes] = await Promise.all([
-      VSFApp.apiFetch("/api/students"),
-      VSFApp.apiFetch("/api/progress")
-    ]);
-    const stJson = await stRes.json();
-    const prJson = await prRes.json();
+    try {
+      const [stRes, prRes] = await Promise.all([
+        VSFApp.apiFetch("/api/students"),
+        VSFApp.apiFetch("/api/progress")
+      ]);
+      const stJson = await VSFApp.safeJson(stRes);
+      const prJson = await VSFApp.safeJson(prRes);
 
-    const sel = document.getElementById("qaStudent");
-    sel.innerHTML = (stJson.students || []).map(function (s) {
-      return '<option value="' + s.student_id + '">' + VSFApp.escapeHtml(s.student_name) + ' (ID #' + s.student_id + ')</option>';
-    }).join("");
+      const sel = document.getElementById("qaStudent");
+      sel.innerHTML = (stJson.students || []).map(function (s) {
+        return '<option value="' + s.student_id + '">' + VSFApp.escapeHtml(s.student_name) + ' (ID #' + s.student_id + ')</option>';
+      }).join("");
 
-    const rows = prJson.students || [];
-    document.getElementById("compTbody").innerHTML = rows.length ? rows.map(function (r) {
-      const ch = r.change === null ? "Insufficient data" : ((r.change > 0 ? "+" : "") + r.change.toFixed(2) + " pts");
-      return '<tr>' +
-        '<td>#' + r.student_id + '</td>' +
-        '<td><strong>' + VSFApp.escapeHtml(r.student_name) + '</strong></td>' +
-        '<td>' + r.assessment_count + '</td>' +
-        '<td>' + (r.initial_score ?? "—") + '</td>' +
-        '<td>' + (r.latest_score ?? "—") + '</td>' +
-        '<td><strong>' + VSFApp.escapeHtml(ch) + '</strong></td>' +
-        '<td>' + VSFApp.escapeHtml(r.latest_assessment_date || "—") + '</td>' +
-        '<td><a href="/students/' + r.student_id + '" class="btn btn-primary btn-xs">Individual Graphs</a></td>' +
-      '</tr>';
-    }).join("") : '<tr><td colspan="8">No student progress records found.</td></tr>';
+      const rows = prJson.students || [];
+      document.getElementById("compTbody").innerHTML = rows.length ? rows.map(function (r) {
+        const ch = r.change === null ? "Insufficient data" : ((r.change > 0 ? "+" : "") + r.change.toFixed(2) + " pts");
+        const chCls = r.change === null ? "badge-muted" : (r.change > 0 ? "badge-success" : r.change < 0 ? "badge-danger" : "badge-info");
+        return '<tr>' +
+          '<td>#' + r.student_id + '</td>' +
+          '<td><strong>' + VSFApp.escapeHtml(r.student_name) + '</strong></td>' +
+          '<td>' + r.assessment_count + '</td>' +
+          '<td>' + (r.initial_score ?? "—") + '</td>' +
+          '<td>' + (r.latest_score ?? "—") + '</td>' +
+          '<td><span class="badge ' + chCls + '">' + VSFApp.escapeHtml(ch) + '</span></td>' +
+          '<td>' + VSFApp.escapeHtml(r.latest_assessment_date || "—") + '</td>' +
+          '<td><a href="/students/' + r.student_id + '" class="btn btn-primary btn-xs">Individual Graphs</a></td>' +
+        '</tr>';
+      }).join("") : '<tr><td colspan="8">No student progress records found.</td></tr>';
+    } catch (err) {
+      VSFApp.showAlert("assessAlert", err.message || "Could not load assessments.", "error");
+    }
   }
 
-  async function save(isDraft) {
+  async function save(isDraft, btn) {
     const sid = document.getElementById("qaStudent").value;
-    const res = await VSFApp.apiFetch("/api/students/" + sid + "/assessments", {
-      method: "POST",
-      body: JSON.stringify({
-        assessment_date: document.getElementById("qaDate").value,
-        assessment_period: document.getElementById("qaPeriod").value,
-        next_assessment_date: document.getElementById("qaNextDate").value || null,
-        communication_score: document.getElementById("qaComm").value,
-        social_skills_score: document.getElementById("qaSocial").value,
-        learning_score: document.getElementById("qaLearn").value,
-        daily_living_score: document.getElementById("qaDaily").value,
-        ot_score: document.getElementById("qaOt").value,
-        speech_score: document.getElementById("qaSpeech").value,
-        behavioural_score: document.getElementById("qaBehav").value,
-        areas_support: document.getElementById("qaSupport").value.trim(),
-        teacher_observations: document.getElementById("qaObs").value.trim(),
-        recommendations: document.getElementById("qaRec").value.trim(),
-        shared_with_parent: document.getElementById("qaShare").checked,
-        is_draft: isDraft
-      })
+    if (!sid) return;
+    await VSFApp.withBusy(btn, "", async function () {
+      try {
+        const res = await VSFApp.apiFetch("/api/students/" + sid + "/assessments", {
+          method: "POST",
+          body: JSON.stringify({
+            assessment_date: document.getElementById("qaDate").value,
+            assessment_period: document.getElementById("qaPeriod").value,
+            next_assessment_date: document.getElementById("qaNextDate").value || null,
+            communication_score: document.getElementById("qaComm").value,
+            social_skills_score: document.getElementById("qaSocial").value,
+            learning_score: document.getElementById("qaLearn").value,
+            daily_living_score: document.getElementById("qaDaily").value,
+            ot_score: document.getElementById("qaOt").value,
+            speech_score: document.getElementById("qaSpeech").value,
+            behavioural_score: document.getElementById("qaBehav").value,
+            areas_support: document.getElementById("qaSupport").value.trim(),
+            teacher_observations: document.getElementById("qaObs").value.trim(),
+            recommendations: document.getElementById("qaRec").value.trim(),
+            shared_with_parent: document.getElementById("qaShare").checked,
+            is_draft: isDraft
+          })
+        });
+        const d = await VSFApp.safeJson(res);
+        if (!res.ok) return VSFApp.showAlert("assessAlert", d.message || "Error saving assessment.", "error");
+        VSFApp.showAlert("assessAlert", isDraft ? "Draft saved." : "Assessment recorded and student progress updated.", "success");
+        VSFApp.refreshReminderBadge();
+        await loadPage();
+      } catch (err) {
+        VSFApp.showAlert("assessAlert", err.message || "Error saving assessment.", "error");
+      }
     });
-    const d = await res.json();
-    if (!res.ok) return VSFApp.showAlert("assessAlert", d.message || "Error saving assessment.", "error");
-    VSFApp.showAlert("assessAlert", isDraft ? "Draft saved." : "Assessment recorded and student progress updated.", "success");
-    await loadPage();
   }
 
-  document.getElementById("quickAssessForm").addEventListener("submit", function (e) { e.preventDefault(); save(false); });
-  document.getElementById("qaDraftBtn").addEventListener("click", function () { save(true); });
+  document.getElementById("quickAssessForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    save(false, document.getElementById("qaSubmitBtn"));
+  });
+  document.getElementById("qaDraftBtn").addEventListener("click", function () { save(true, this); });
 
   (async function init() {
     VSFApp.wireShellControls();

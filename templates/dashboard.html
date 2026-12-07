@@ -17,7 +17,7 @@
 
 <!-- 6 KPI Cards -->
 <section class="kpi-grid" id="kpiGrid">
-  <div class="kpi-card">
+  <div class="kpi-card" id="kpiStudentsCard">
     <div class="kpi-label">Total Students</div>
     <div class="kpi-value" id="kpiStudents">—</div>
     <div class="kpi-note">Active in MySQL</div>
@@ -32,17 +32,17 @@
     <div class="kpi-value" id="kpiParents">—</div>
     <div class="kpi-note">Registered accounts</div>
   </div>
-  <div class="kpi-card">
+  <div class="kpi-card" id="kpiAssessmentsCard">
     <div class="kpi-label">Total Assessments</div>
     <div class="kpi-value" id="kpiAssessments">—</div>
     <div class="kpi-note">Completed records</div>
   </div>
-  <div class="kpi-card">
+  <div class="kpi-card" id="kpiReviewsCard">
     <div class="kpi-label">Needing Review</div>
     <div class="kpi-value" id="kpiReviews">—</div>
     <div class="kpi-note">Overdue / due today</div>
   </div>
-  <div class="kpi-card">
+  <div class="kpi-card" id="kpiRateCard">
     <div class="kpi-label">Improvement Rate</div>
     <div class="kpi-value" id="kpiRate">—</div>
     <div class="kpi-note" id="kpiRecentUpdates">Based on 2+ assessments</div>
@@ -139,25 +139,54 @@
     charts = [];
   }
 
+  function wireKpiNav(cardId, href) {
+    const el = document.getElementById(cardId);
+    if (!el || !href) return;
+    el.style.cursor = "pointer";
+    el.setAttribute("role", "link");
+    el.setAttribute("tabindex", "0");
+    el.addEventListener("click", function () { window.location.href = href; });
+    el.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        window.location.href = href;
+      }
+    });
+  }
+
   async function loadDashboard(user) {
-    const res = await VSFApp.apiFetch("/api/dashboard");
-    const data = await res.json();
-    if (!res.ok) {
-      VSFApp.showAlert("dashAlert", data.message || "Failed to load dashboard.", "error");
+    let data = {};
+    try {
+      const res = await VSFApp.apiFetch("/api/dashboard");
+      data = await VSFApp.safeJson(res);
+      if (!res.ok) {
+        VSFApp.showAlert("dashAlert", data.message || "Failed to load dashboard.", "error");
+        return;
+      }
+    } catch (err) {
+      VSFApp.showAlert("dashAlert", err.message || "Failed to load dashboard.", "error");
       return;
     }
 
     const role = data.role;
+    wireKpiNav("kpiStudentsCard", "/students");
+    wireKpiNav("kpiReviewsCard", "/notifications");
     if (role === "admin") {
       document.getElementById("dashHeading").textContent = "Admin Dashboard";
       document.getElementById("dashActions").innerHTML =
         '<a href="/students?action=new" class="btn btn-primary">+ Add Student</a>' +
         '<a href="/admin-management" class="btn btn-outline">Manage Users</a>';
+      wireKpiNav("kpiTeachersCard", "/admin-management");
+      wireKpiNav("kpiParentsCard", "/admin-management");
+      wireKpiNav("kpiAssessmentsCard", "/assessments");
+      wireKpiNav("kpiRateCard", "/assessments");
     } else if (role === "teacher") {
       document.getElementById("dashHeading").textContent = "Teacher Dashboard";
       document.getElementById("dashActions").innerHTML =
         '<a href="/students?action=new" class="btn btn-primary">+ Add Student</a>' +
         '<a href="/assessments" class="btn btn-outline">Enter Assessment</a>';
+      wireKpiNav("kpiAssessmentsCard", "/assessments");
+      wireKpiNav("kpiRateCard", "/assessments");
     } else {
       document.getElementById("dashHeading").textContent = "Parent Dashboard";
       document.getElementById("dashSubheading").textContent = "Track your linked child's shared progress, therapy updates, and upcoming reminders.";
@@ -197,7 +226,7 @@
         return '<div class="list-item">' +
           '<div><div style="font-weight:600">' + VSFApp.escapeHtml(r.message) + '</div>' +
           '<div style="font-size:12px;color:var(--muted)">Due: ' + VSFApp.escapeHtml(r.due_date) + ' · ' + VSFApp.escapeHtml(r.reminder_type) + '</div></div>' +
-          '<div style="display:flex;align-items:center;gap:8px">' + badge +
+          '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' + badge +
           '<a href="' + openHref + '" class="btn btn-outline btn-xs">' + openLabel + '</a></div>' +
         '</div>';
       }).join("");
@@ -234,6 +263,10 @@
 
     destroyCharts();
 
+    const chartFont = { family: "'DM Sans', 'Manrope', sans-serif", size: 12 };
+    const gridColor = "rgba(213, 197, 161, 0.35)";
+    const tickColor = "#5D675E";
+
     // Chart 1: Monthly assessments
     const mData = data.monthly_assessments || [];
     charts.push(new Chart(document.getElementById("monthlyChart"), {
@@ -243,15 +276,19 @@
         datasets: [{
           label: "Assessments",
           data: mData.length ? mData.map(function (x) { return x.cnt; }) : [0],
-          backgroundColor: "#1f6f8b",
-          borderRadius: 6
+          backgroundColor: "#183D32",
+          hoverBackgroundColor: "#B9755D",
+          borderRadius: 8
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
         plugins: { legend: { display: false } },
-        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        scales: {
+          x: { grid: { display: false }, ticks: { color: tickColor, font: chartFont } },
+          y: { beginAtZero: true, grid: { color: gridColor }, ticks: { precision: 0, color: tickColor, font: chartFont } }
+        }
       }
     }));
 
@@ -263,13 +300,16 @@
         labels: ["Improved", "Stable", "Needs Support"],
         datasets: [{
           data: [imp.improved, imp.stable, imp.declined],
-          backgroundColor: ["#15803d", "#c88a1e", "#b91c1c"]
+          backgroundColor: ["#183D32", "#D5C5A1", "#B9755D"],
+          borderColor: "#FFFFFF",
+          borderWidth: 2
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { position: "bottom" } }
+        cutout: "62%",
+        plugins: { legend: { position: "bottom", labels: { color: "#343B35", font: chartFont, padding: 14 } } }
       }
     }));
 
@@ -280,14 +320,18 @@
       data: {
         labels: ov.length ? ov.map(function (x) { return x.student_name + " (#" + x.student_id + ")"; }) : ["Insufficient Data"],
         datasets: [
-          { label: "Initial", data: ov.length ? ov.map(function (x) { return x.initial_score; }) : [0], backgroundColor: "#c88a1e", borderRadius: 4 },
-          { label: "Latest", data: ov.length ? ov.map(function (x) { return x.latest_score; }) : [0], backgroundColor: "#1b365d", borderRadius: 4 }
+          { label: "Initial", data: ov.length ? ov.map(function (x) { return x.initial_score; }) : [0], backgroundColor: "#D5C5A1", borderRadius: 6 },
+          { label: "Latest", data: ov.length ? ov.map(function (x) { return x.latest_score; }) : [0], backgroundColor: "#183D32", borderRadius: 6 }
         ]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        scales: { y: { beginAtZero: true, max: 100 } }
+        plugins: { legend: { labels: { color: "#343B35", font: chartFont } } },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: tickColor, font: chartFont } },
+          y: { beginAtZero: true, max: 100, grid: { color: gridColor }, ticks: { color: tickColor, font: chartFont } }
+        }
       }
     }));
   }

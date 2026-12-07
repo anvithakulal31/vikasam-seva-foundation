@@ -47,7 +47,7 @@
         </div>
       </div>
       <div class="btn-row end mt-4">
-        <button type="submit" class="btn btn-primary">Submit Feedback</button>
+        <button type="submit" class="btn btn-primary" id="fbSubmitBtn">Submit Feedback</button>
       </div>
     </form>
   </div>
@@ -70,47 +70,55 @@
   let currentUser = null;
 
   async function loadFeedback() {
-    const res = await VSFApp.apiFetch("/api/feedback");
-    const data = await res.json();
-    const list = document.getElementById("fbList");
-    const items = data.feedback || [];
-    if (!items.length) {
-      list.innerHTML = '<p class="page-subtitle">No feedback entries yet.</p>';
-      return;
+    try {
+      const res = await VSFApp.apiFetch("/api/feedback");
+      const data = await VSFApp.safeJson(res);
+      if (!res.ok) {
+        VSFApp.showAlert("fbAlert", data.message || "Could not load feedback.", "error");
+        return;
+      }
+      const list = document.getElementById("fbList");
+      const items = data.feedback || [];
+      if (!items.length) {
+        list.innerHTML = '<p class="page-subtitle">No feedback entries yet.</p>';
+        return;
+      }
+
+      list.innerHTML = items.map(function (f) {
+        const badge = f.status === "resolved"
+          ? '<span class="badge badge-success">Resolved</span>'
+          : f.status === "reviewed"
+            ? '<span class="badge badge-info">Reviewed</span>'
+            : '<span class="badge badge-warning">Open</span>';
+
+        const replyBox = f.admin_reply
+          ? '<div style="margin-top:6px;padding:10px 12px;background:var(--surface-subtle);border-radius:8px;font-size:12.5px"><strong>Admin Reply:</strong> ' + VSFApp.escapeHtml(f.admin_reply) + '</div>'
+          : '';
+
+        const adminControls = (currentUser.role === "admin" || currentUser.role === "teacher")
+          ? '<div class="btn-row mt-4" style="margin-top:8px">' +
+              '<input type="text" placeholder="Write reply..." data-reply-input="' + f.feedback_id + '" style="flex:1;height:32px;min-width:160px" value="' + VSFApp.escapeHtml(f.admin_reply || "") + '">' +
+              '<button type="button" class="btn btn-outline btn-xs" data-reply-save="' + f.feedback_id + '">Save Reply</button>' +
+            '</div>'
+          : '';
+
+        return '<div class="list-item" style="flex-direction:column;align-items:stretch">' +
+          '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">' +
+            '<div><strong>' + VSFApp.escapeHtml(f.sender_name || "User") + '</strong> <span class="badge badge-muted">' + VSFApp.escapeHtml(f.sender_role || "user") + '</span> · <span style="font-size:12px;color:var(--muted)">' + VSFApp.escapeHtml(f.category || "General") + '</span></div>' +
+            badge +
+          '</div>' +
+          '<div style="margin-top:6px">' + VSFApp.escapeHtml(f.feedback_message) + '</div>' +
+          '<div style="font-size:11.5px;color:var(--muted);margin-top:4px">' +
+            (f.student_name ? ("Student: " + VSFApp.escapeHtml(f.student_name) + " · ") : "") +
+            'Date: ' + VSFApp.escapeHtml(f.feedback_date) +
+          '</div>' +
+          replyBox +
+          adminControls +
+        '</div>';
+      }).join("");
+    } catch (err) {
+      VSFApp.showAlert("fbAlert", err.message || "Could not load feedback.", "error");
     }
-
-    list.innerHTML = items.map(function (f) {
-      const badge = f.status === "resolved"
-        ? '<span class="badge badge-success">Resolved</span>'
-        : f.status === "reviewed"
-          ? '<span class="badge badge-info">Reviewed</span>'
-          : '<span class="badge badge-warning">Open</span>';
-
-      const replyBox = f.admin_reply
-        ? '<div style="margin-top:6px;padding:8px;background:var(--surface-subtle);border-radius:6px;font-size:12.5px"><strong>Admin Reply:</strong> ' + VSFApp.escapeHtml(f.admin_reply) + '</div>'
-        : '';
-
-      const adminControls = (currentUser.role === "admin" || currentUser.role === "teacher")
-        ? '<div class="btn-row mt-4" style="margin-top:8px">' +
-            '<input type="text" placeholder="Write reply..." data-reply-input="' + f.feedback_id + '" style="flex:1;height:32px" value="' + VSFApp.escapeHtml(f.admin_reply || "") + '">' +
-            '<button type="button" class="btn btn-outline btn-xs" data-reply-save="' + f.feedback_id + '">Save Reply</button>' +
-          '</div>'
-        : '';
-
-      return '<div class="list-item" style="flex-direction:column;align-items:stretch">' +
-        '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center">' +
-          '<div><strong>' + VSFApp.escapeHtml(f.sender_name || "User") + '</strong> <span class="badge badge-muted">' + VSFApp.escapeHtml(f.sender_role || "user") + '</span> · <span style="font-size:12px;color:var(--muted)">' + VSFApp.escapeHtml(f.category || "General") + '</span></div>' +
-          badge +
-        '</div>' +
-        '<div style="margin-top:6px">' + VSFApp.escapeHtml(f.feedback_message) + '</div>' +
-        '<div style="font-size:11.5px;color:var(--muted);margin-top:4px">' +
-          (f.student_name ? ("Student: " + VSFApp.escapeHtml(f.student_name) + " · ") : "") +
-          'Date: ' + VSFApp.escapeHtml(f.feedback_date) +
-        '</div>' +
-        replyBox +
-        adminControls +
-      '</div>';
-    }).join("");
   }
 
   document.getElementById("fbList").addEventListener("click", async function (e) {
@@ -118,36 +126,52 @@
     if (!btn) return;
     const id = btn.getAttribute("data-reply-save");
     const inp = document.querySelector('[data-reply-input="' + id + '"]');
-    const res = await VSFApp.apiFetch("/api/feedback/" + id, {
-      method: "PUT",
-      body: JSON.stringify({ status: "resolved", admin_reply: inp.value.trim() })
+    await VSFApp.withBusy(btn, "Saving...", async function () {
+      try {
+        const res = await VSFApp.apiFetch("/api/feedback/" + id, {
+          method: "PUT",
+          body: JSON.stringify({ status: "resolved", admin_reply: inp.value.trim() })
+        });
+        const d = await VSFApp.safeJson(res);
+        if (!res.ok) {
+          VSFApp.showAlert("fbAlert", d.message || "Could not save reply.", "error");
+          return;
+        }
+        VSFApp.showAlert("fbAlert", "Reply saved.", "success");
+        await loadFeedback();
+      } catch (err) {
+        VSFApp.showAlert("fbAlert", err.message || "Could not save reply.", "error");
+      }
     });
-    if (res.ok) {
-      VSFApp.showAlert("fbAlert", "Reply saved.", "success");
-      await loadFeedback();
-    }
   });
 
   document.getElementById("fbForm").addEventListener("submit", async function (e) {
     e.preventDefault();
     VSFApp.hideAlert("fbAlert");
-    const res = await VSFApp.apiFetch("/api/feedback", {
-      method: "POST",
-      body: JSON.stringify({
-        sender_name: document.getElementById("fbName").value.trim(),
-        student_id: document.getElementById("fbStudent").value || null,
-        category: document.getElementById("fbCategory").value,
-        feedback_message: document.getElementById("fbMessage").value.trim()
-      })
+    const btn = document.getElementById("fbSubmitBtn");
+    await VSFApp.withBusy(btn, "Submitting...", async function () {
+      try {
+        const res = await VSFApp.apiFetch("/api/feedback", {
+          method: "POST",
+          body: JSON.stringify({
+            sender_name: document.getElementById("fbName").value.trim(),
+            student_id: document.getElementById("fbStudent").value || null,
+            category: document.getElementById("fbCategory").value,
+            feedback_message: document.getElementById("fbMessage").value.trim()
+          })
+        });
+        const data = await VSFApp.safeJson(res);
+        if (!res.ok) {
+          VSFApp.showAlert("fbAlert", data.message || "Could not submit feedback.", "error");
+          return;
+        }
+        document.getElementById("fbMessage").value = "";
+        VSFApp.showAlert("fbAlert", "Feedback submitted successfully.", "success");
+        await loadFeedback();
+      } catch (err) {
+        VSFApp.showAlert("fbAlert", err.message || "Could not submit feedback.", "error");
+      }
     });
-    const data = await res.json();
-    if (!res.ok) {
-      VSFApp.showAlert("fbAlert", data.message || "Could not submit feedback.", "error");
-      return;
-    }
-    document.getElementById("fbMessage").value = "";
-    VSFApp.showAlert("fbAlert", "Feedback submitted successfully.", "success");
-    await loadFeedback();
   });
 
   (async function init() {
@@ -162,15 +186,17 @@
       document.getElementById("fbListHeading").textContent = "Messages & Feedback";
     }
 
-    const sRes = await VSFApp.apiFetch("/api/students");
-    const sData = await sRes.json();
-    const sel = document.getElementById("fbStudent");
-    (sData.students || []).forEach(function (s) {
-      const opt = document.createElement("option");
-      opt.value = s.student_id;
-      opt.textContent = s.student_name + " (ID #" + s.student_id + ")";
-      sel.appendChild(opt);
-    });
+    try {
+      const sRes = await VSFApp.apiFetch("/api/students");
+      const sData = await VSFApp.safeJson(sRes);
+      const sel = document.getElementById("fbStudent");
+      (sData.students || []).forEach(function (s) {
+        const opt = document.createElement("option");
+        opt.value = s.student_id;
+        opt.textContent = s.student_name + " (ID #" + s.student_id + ")";
+        sel.appendChild(opt);
+      });
+    } catch (e) {}
 
     await loadFeedback();
   })();

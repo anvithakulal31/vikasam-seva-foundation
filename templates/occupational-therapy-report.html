@@ -41,7 +41,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/diagnostic_forms.js"></script>
+<script src="/static/js/diagnostic_forms.js?v=9"></script>
 <script>
 (function () {
   "use strict";
@@ -49,26 +49,35 @@
   const form = document.getElementById("otForm");
   document.getElementById("otFieldsMount").innerHTML = VSFDiagnostic.buildOtHtml();
 
-  async function save(isDraft) {
-    if (!activeSid) return;
+  async function save(isDraft, btn) {
+    if (!activeSid) {
+      VSFApp.showAlert("diagAlert", "Please select a student first.", "error");
+      return;
+    }
     const payload = VSFDiagnostic.collectForm(form);
     payload.shared_with_parent = document.getElementById("otShare").checked;
     payload.is_draft = isDraft;
-    const res = await VSFApp.apiFetch("/api/students/" + activeSid + "/therapy/occupational", {
-      method: "POST",
-      body: JSON.stringify(payload)
+    await VSFApp.withBusy(btn, "Saving...", async function () {
+      try {
+        const res = await VSFApp.apiFetch("/api/students/" + activeSid + "/therapy/occupational", {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        const d = await VSFApp.safeJson(res);
+        if (!res.ok) return VSFApp.showAlert("diagAlert", d.message || "Error saving OT report.", "error");
+        if (isDraft) {
+          VSFApp.showAlert("diagAlert", "Occupational Therapy report saved as draft.", "success");
+        } else {
+          window.location.href = "/aba-report?student_id=" + activeSid;
+        }
+      } catch (err) {
+        VSFApp.showAlert("diagAlert", err.message || "Error saving OT report.", "error");
+      }
     });
-    const d = await res.json();
-    if (!res.ok) return VSFApp.showAlert("diagAlert", d.message || "Error saving OT report.", "error");
-    if (isDraft) {
-      VSFApp.showAlert("diagAlert", "Occupational Therapy report saved as draft.", "success");
-    } else {
-      window.location.href = "/aba-report?student_id=" + activeSid;
-    }
   }
 
-  form.addEventListener("submit", function (e) { e.preventDefault(); save(false); });
-  document.getElementById("draftBtn").addEventListener("click", function () { save(true); });
+  form.addEventListener("submit", function (e) { e.preventDefault(); save(false, e.target.querySelector('button[type="submit"]')); });
+  document.getElementById("draftBtn").addEventListener("click", function () { save(true, this); });
 
   (async function init() {
     VSFApp.wireShellControls();

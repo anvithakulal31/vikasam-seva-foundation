@@ -27,8 +27,14 @@
     <div class="field"><label for="tPhone">Phone</label><input type="tel" id="tPhone" maxlength="15"></div>
     <div class="field"><label for="tUsername">Username</label><input type="text" id="tUsername"></div>
     <div class="field"><label for="tSpec">Specialization</label><input type="text" id="tSpec" placeholder="e.g. Speech / OT / Special Ed"></div>
-    <div class="field"><label for="tPass">Initial Password</label><input type="password" id="tPass" minlength="8" required></div>
-    <div class="col-span-full btn-row end"><button type="submit" class="btn btn-primary btn-sm">Add Teacher</button></div>
+    <div class="field">
+      <label for="tPass">Initial Password</label>
+      <div class="password-wrap">
+        <input type="password" id="tPass" minlength="8" required>
+        <button type="button" class="password-toggle" data-eye="tPass">Show</button>
+      </div>
+    </div>
+    <div class="col-span-full btn-row end"><button type="submit" class="btn btn-primary btn-sm" id="addTeacherBtn">Add Teacher</button></div>
   </form>
 
   <h3 class="card-title mb-4">Registered Teachers</h3>
@@ -49,9 +55,15 @@
         <div class="field"><label for="pName">Parent Name</label><input type="text" id="pName" required></div>
         <div class="field"><label for="pEmail">Email</label><input type="email" id="pEmail" required></div>
         <div class="field"><label for="pPhone">Phone</label><input type="tel" id="pPhone" maxlength="15"></div>
-        <div class="field"><label for="pPass">Password (8+ chars)</label><input type="password" id="pPass" minlength="8" required></div>
+        <div class="field">
+          <label for="pPass">Password (8+ chars)</label>
+          <div class="password-wrap">
+            <input type="password" id="pPass" minlength="8" required>
+            <button type="button" class="password-toggle" data-eye="pPass">Show</button>
+          </div>
+        </div>
         <div class="field col-span-full"><label for="pStudent">Link Initial Student (Optional)</label><select id="pStudent"><option value="">None</option></select></div>
-        <div class="col-span-full btn-row end"><button type="submit" class="btn btn-primary btn-sm">Add Parent</button></div>
+        <div class="col-span-full btn-row end"><button type="submit" class="btn btn-primary btn-sm" id="addParentBtn">Add Parent</button></div>
       </form>
     </div>
 
@@ -61,7 +73,7 @@
         <div class="field"><label for="lpParent">Parent</label><select id="lpParent" required></select></div>
         <div class="field"><label for="lpStudent">Student</label><select id="lpStudent" required></select></div>
         <div class="field col-span-full"><label for="lpRel">Relationship</label><input type="text" id="lpRel" value="Parent"></div>
-        <div class="col-span-full btn-row end"><button type="submit" class="btn btn-accent btn-sm">Link Child</button></div>
+        <div class="col-span-full btn-row end"><button type="submit" class="btn btn-accent btn-sm" id="linkChildBtn">Link Child</button></div>
       </form>
     </div>
   </div>
@@ -81,7 +93,7 @@
   <form id="assignForm" class="form-grid-3 mb-4">
     <div class="field"><label for="asStudent">Student</label><select id="asStudent" required></select></div>
     <div class="field"><label for="asTeacher">Assigned Teacher</label><select id="asTeacher"><option value="">Unassigned</option></select></div>
-    <div class="field" style="display:flex;align-items:flex-end"><button type="submit" class="btn btn-primary btn-sm">Save Assignment</button></div>
+    <div class="field" style="display:flex;align-items:flex-end"><button type="submit" class="btn btn-primary btn-sm" id="saveAssignBtn">Save Assignment</button></div>
   </form>
 
   <div class="table-wrap">
@@ -109,6 +121,8 @@
 (function () {
   "use strict";
 
+  VSFApp.wirePasswordToggles(document);
+
   document.getElementById("adminTabs").addEventListener("click", function (e) {
     const btn = e.target.closest("[data-tab]");
     if (!btn) return;
@@ -119,157 +133,203 @@
   });
 
   async function loadAdminData() {
-    const [ovRes, stRes] = await Promise.all([
-      VSFApp.apiFetch("/api/admin/overview"),
-      VSFApp.apiFetch("/api/students")
-    ]);
-    const ov = await ovRes.json();
-    const stData = await stRes.json();
-    const teachers = ov.teachers || [];
-    const parents = ov.parents || [];
-    const students = stData.students || [];
-    const assessments = ov.assessments || [];
+    try {
+      const [ovRes, stRes] = await Promise.all([
+        VSFApp.apiFetch("/api/admin/overview"),
+        VSFApp.apiFetch("/api/students")
+      ]);
+      const ov = await VSFApp.safeJson(ovRes);
+      const stData = await VSFApp.safeJson(stRes);
+      if (!ovRes.ok) {
+        VSFApp.showAlert("adminAlert", ov.message || "Could not load admin overview.", "error");
+        return;
+      }
+      const teachers = ov.teachers || [];
+      const parents = ov.parents || [];
+      const students = stData.students || [];
+      const assessments = ov.assessments || [];
 
-    // Teachers table
-    document.getElementById("teachersTbody").innerHTML = teachers.length ? teachers.map(function (t) {
-      return '<tr>' +
-        '<td>#' + t.teacher_id + '</td>' +
-        '<td><strong>' + VSFApp.escapeHtml(t.teacher_name) + '</strong></td>' +
-        '<td>' + VSFApp.escapeHtml(t.email + (t.username ? " / " + t.username : "")) + '</td>' +
-        '<td>' + VSFApp.escapeHtml(t.phone || "—") + '</td>' +
-        '<td>' + VSFApp.escapeHtml(t.specialization || "—") + '</td>' +
-        '<td>' + (t.is_active ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-muted">Inactive</span>') + '</td>' +
-        '<td><button type="button" class="btn btn-outline btn-xs" data-toggle-teacher="' + t.teacher_id + '">' + (t.is_active ? "Deactivate" : "Activate") + '</button></td>' +
-      '</tr>';
-    }).join("") : '<tr><td colspan="7">No teachers registered yet.</td></tr>';
+      document.getElementById("teachersTbody").innerHTML = teachers.length ? teachers.map(function (t) {
+        return '<tr>' +
+          '<td>#' + t.teacher_id + '</td>' +
+          '<td><strong>' + VSFApp.escapeHtml(t.teacher_name) + '</strong></td>' +
+          '<td>' + VSFApp.escapeHtml(t.email + (t.username ? " / " + t.username : "")) + '</td>' +
+          '<td>' + VSFApp.escapeHtml(t.phone || "—") + '</td>' +
+          '<td>' + VSFApp.escapeHtml(t.specialization || "—") + '</td>' +
+          '<td>' + (t.is_active ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-muted">Inactive</span>') + '</td>' +
+          '<td><button type="button" class="btn btn-outline btn-xs" data-toggle-teacher="' + t.teacher_id + '">' + (t.is_active ? "Deactivate" : "Activate") + '</button></td>' +
+        '</tr>';
+      }).join("") : '<tr><td colspan="7">No teachers registered yet.</td></tr>';
 
-    // Parents table
-    document.getElementById("parentsTbody").innerHTML = parents.length ? parents.map(function (p) {
-      return '<tr>' +
-        '<td>#' + p.parent_id + '</td>' +
-        '<td><strong>' + VSFApp.escapeHtml(p.parent_name) + '</strong></td>' +
-        '<td>' + VSFApp.escapeHtml(p.email || "—") + '</td>' +
-        '<td>' + VSFApp.escapeHtml(p.phone || "—") + '</td>' +
-        '<td>' + VSFApp.escapeHtml(p.linked_children || "Not linked") + '</td>' +
-      '</tr>';
-    }).join("") : '<tr><td colspan="5">No parents registered yet.</td></tr>';
+      document.getElementById("parentsTbody").innerHTML = parents.length ? parents.map(function (p) {
+        return '<tr>' +
+          '<td>#' + p.parent_id + '</td>' +
+          '<td><strong>' + VSFApp.escapeHtml(p.parent_name) + '</strong></td>' +
+          '<td>' + VSFApp.escapeHtml(p.email || "—") + '</td>' +
+          '<td>' + VSFApp.escapeHtml(p.phone || "—") + '</td>' +
+          '<td>' + VSFApp.escapeHtml(p.linked_children || "Not linked") + '</td>' +
+        '</tr>';
+      }).join("") : '<tr><td colspan="5">No parents registered yet.</td></tr>';
 
-    // Dropdowns
-    const stOpts = students.map(function (s) {
-      return '<option value="' + s.student_id + '">' + VSFApp.escapeHtml(s.student_name) + ' (#' + s.student_id + ')</option>';
-    }).join("");
-    document.getElementById("pStudent").innerHTML = '<option value="">None</option>' + stOpts;
-    document.getElementById("lpStudent").innerHTML = stOpts;
-    document.getElementById("asStudent").innerHTML = stOpts;
+      const stOpts = students.map(function (s) {
+        return '<option value="' + s.student_id + '">' + VSFApp.escapeHtml(s.student_name) + ' (#' + s.student_id + ')</option>';
+      }).join("");
+      document.getElementById("pStudent").innerHTML = '<option value="">None</option>' + stOpts;
+      document.getElementById("lpStudent").innerHTML = stOpts;
+      document.getElementById("asStudent").innerHTML = stOpts;
 
-    document.getElementById("lpParent").innerHTML = parents.map(function (p) {
-      return '<option value="' + p.parent_id + '">' + VSFApp.escapeHtml(p.parent_name) + ' (' + VSFApp.escapeHtml(p.email) + ')</option>';
-    }).join("");
+      document.getElementById("lpParent").innerHTML = parents.map(function (p) {
+        return '<option value="' + p.parent_id + '">' + VSFApp.escapeHtml(p.parent_name) + ' (' + VSFApp.escapeHtml(p.email) + ')</option>';
+      }).join("");
 
-    document.getElementById("asTeacher").innerHTML = '<option value="">Unassigned</option>' + teachers.filter(function (t) { return t.is_active; }).map(function (t) {
-      return '<option value="' + t.teacher_id + '">' + VSFApp.escapeHtml(t.teacher_name) + '</option>';
-    }).join("");
+      document.getElementById("asTeacher").innerHTML = '<option value="">Unassigned</option>' + teachers.filter(function (t) { return t.is_active; }).map(function (t) {
+        return '<option value="' + t.teacher_id + '">' + VSFApp.escapeHtml(t.teacher_name) + '</option>';
+      }).join("");
 
-    document.getElementById("assignTbody").innerHTML = students.map(function (s) {
-      return '<tr><td>#' + s.student_id + '</td><td><strong>' + VSFApp.escapeHtml(s.student_name) + '</strong></td><td>' + VSFApp.escapeHtml(s.assigned_teacher_name || "Unassigned") + '</td><td><span class="badge badge-info">' + VSFApp.escapeHtml(s.status) + '</span></td></tr>';
-    }).join("");
+      document.getElementById("assignTbody").innerHTML = students.map(function (s) {
+        return '<tr><td>#' + s.student_id + '</td><td><strong>' + VSFApp.escapeHtml(s.student_name) + '</strong></td><td>' + VSFApp.escapeHtml(s.assigned_teacher_name || "Unassigned") + '</td><td><span class="badge badge-info">' + VSFApp.escapeHtml(s.status) + '</span></td></tr>';
+      }).join("");
 
-    document.getElementById("verifyTbody").innerHTML = assessments.length ? assessments.map(function (a) {
-      return '<tr>' +
-        '<td>#' + a.assessment_id + '</td>' +
-        '<td><a href="/students/' + a.student_id + '">' + VSFApp.escapeHtml(a.student_name) + '</a></td>' +
-        '<td>' + VSFApp.escapeHtml(a.assessment_date) + '</td>' +
-        '<td>' + VSFApp.escapeHtml(a.assessment_period || "—") + '</td>' +
-        '<td><strong>' + VSFApp.escapeHtml(a.overall_score ?? "—") + '%</strong></td>' +
-        '<td>' + (a.shared_with_parent ? '<span class="badge badge-success">Shared</span>' : '<span class="badge badge-muted">Private</span>') + '</td>' +
-        '<td>' + (a.verified_by_admin ? '<span class="badge badge-success">Verified</span>' : '<button type="button" class="btn btn-outline btn-xs" data-verify="' + a.assessment_id + '">Verify</button>') + '</td>' +
-      '</tr>';
-    }).join("") : '<tr><td colspan="7">No completed assessments yet.</td></tr>';
+      document.getElementById("verifyTbody").innerHTML = assessments.length ? assessments.map(function (a) {
+        return '<tr>' +
+          '<td>#' + a.assessment_id + '</td>' +
+          '<td><a href="/students/' + a.student_id + '">' + VSFApp.escapeHtml(a.student_name) + '</a></td>' +
+          '<td>' + VSFApp.escapeHtml(a.assessment_date) + '</td>' +
+          '<td>' + VSFApp.escapeHtml(a.assessment_period || "—") + '</td>' +
+          '<td><strong>' + VSFApp.escapeHtml(a.overall_score ?? "—") + '%</strong></td>' +
+          '<td>' + (a.shared_with_parent ? '<span class="badge badge-success">Shared</span>' : '<span class="badge badge-muted">Private</span>') + '</td>' +
+          '<td>' + (a.verified_by_admin ? '<span class="badge badge-success">Verified</span>' : '<button type="button" class="btn btn-outline btn-xs" data-verify="' + a.assessment_id + '">Verify</button>') + '</td>' +
+        '</tr>';
+      }).join("") : '<tr><td colspan="7">No completed assessments yet.</td></tr>';
+    } catch (err) {
+      VSFApp.showAlert("adminAlert", err.message || "Error loading admin data.", "error");
+    }
   }
 
   document.getElementById("addTeacherForm").addEventListener("submit", async function (e) {
     e.preventDefault();
-    const res = await VSFApp.apiFetch("/api/admin/teachers", {
-      method: "POST",
-      body: JSON.stringify({
-        name: document.getElementById("tName").value.trim(),
-        email: document.getElementById("tEmail").value.trim(),
-        phone: document.getElementById("tPhone").value.trim(),
-        username: document.getElementById("tUsername").value.trim(),
-        specialization: document.getElementById("tSpec").value.trim(),
-        password: document.getElementById("tPass").value
-      })
+    await VSFApp.withBusy(document.getElementById("addTeacherBtn"), "Adding...", async function () {
+      try {
+        const res = await VSFApp.apiFetch("/api/admin/teachers", {
+          method: "POST",
+          body: JSON.stringify({
+            name: document.getElementById("tName").value.trim(),
+            email: document.getElementById("tEmail").value.trim(),
+            phone: document.getElementById("tPhone").value.trim(),
+            username: document.getElementById("tUsername").value.trim(),
+            specialization: document.getElementById("tSpec").value.trim(),
+            password: document.getElementById("tPass").value
+          })
+        });
+        const d = await VSFApp.safeJson(res);
+        if (!res.ok) return VSFApp.showAlert("adminAlert", d.message || "Error adding teacher.", "error");
+        e.target.reset();
+        VSFApp.showAlert("adminAlert", "Teacher account created.", "success");
+        await loadAdminData();
+      } catch (err) {
+        VSFApp.showAlert("adminAlert", err.message || "Error adding teacher.", "error");
+      }
     });
-    const d = await res.json();
-    if (!res.ok) return VSFApp.showAlert("adminAlert", d.message || "Error adding teacher.", "error");
-    e.target.reset();
-    VSFApp.showAlert("adminAlert", "Teacher account created.", "success");
-    await loadAdminData();
   });
 
   document.getElementById("teachersTbody").addEventListener("click", async function (e) {
     const btn = e.target.closest("[data-toggle-teacher]");
     if (!btn) return;
-    await VSFApp.apiFetch("/api/admin/teachers/" + btn.getAttribute("data-toggle-teacher") + "/toggle", { method: "POST" });
-    await loadAdminData();
+    await VSFApp.withBusy(btn, "Updating...", async function () {
+      try {
+        const res = await VSFApp.apiFetch("/api/admin/teachers/" + btn.getAttribute("data-toggle-teacher") + "/toggle", { method: "POST" });
+        const d = await VSFApp.safeJson(res);
+        if (!res.ok) return VSFApp.showAlert("adminAlert", d.message || "Could not update teacher status.", "error");
+        VSFApp.showAlert("adminAlert", "Teacher status updated.", "success");
+        await loadAdminData();
+      } catch (err) {
+        VSFApp.showAlert("adminAlert", err.message || "Could not update teacher status.", "error");
+      }
+    });
   });
 
   document.getElementById("addParentForm").addEventListener("submit", async function (e) {
     e.preventDefault();
-    const res = await VSFApp.apiFetch("/api/admin/parents", {
-      method: "POST",
-      body: JSON.stringify({
-        name: document.getElementById("pName").value.trim(),
-        email: document.getElementById("pEmail").value.trim(),
-        phone: document.getElementById("pPhone").value.trim(),
-        password: document.getElementById("pPass").value,
-        student_id: document.getElementById("pStudent").value || null
-      })
+    await VSFApp.withBusy(document.getElementById("addParentBtn"), "Adding...", async function () {
+      try {
+        const res = await VSFApp.apiFetch("/api/admin/parents", {
+          method: "POST",
+          body: JSON.stringify({
+            name: document.getElementById("pName").value.trim(),
+            email: document.getElementById("pEmail").value.trim(),
+            phone: document.getElementById("pPhone").value.trim(),
+            password: document.getElementById("pPass").value,
+            student_id: document.getElementById("pStudent").value || null
+          })
+        });
+        const d = await VSFApp.safeJson(res);
+        if (!res.ok) return VSFApp.showAlert("adminAlert", d.message || "Error adding parent.", "error");
+        e.target.reset();
+        VSFApp.showAlert("adminAlert", "Parent account created.", "success");
+        await loadAdminData();
+      } catch (err) {
+        VSFApp.showAlert("adminAlert", err.message || "Error adding parent.", "error");
+      }
     });
-    const d = await res.json();
-    if (!res.ok) return VSFApp.showAlert("adminAlert", d.message || "Error adding parent.", "error");
-    e.target.reset();
-    VSFApp.showAlert("adminAlert", "Parent account created.", "success");
-    await loadAdminData();
   });
 
   document.getElementById("linkParentForm").addEventListener("submit", async function (e) {
     e.preventDefault();
-    const res = await VSFApp.apiFetch("/api/admin/link-parent", {
-      method: "POST",
-      body: JSON.stringify({
-        parent_id: document.getElementById("lpParent").value,
-        student_id: document.getElementById("lpStudent").value,
-        relationship: document.getElementById("lpRel").value.trim()
-      })
+    await VSFApp.withBusy(document.getElementById("linkChildBtn"), "Linking...", async function () {
+      try {
+        const res = await VSFApp.apiFetch("/api/admin/link-parent", {
+          method: "POST",
+          body: JSON.stringify({
+            parent_id: document.getElementById("lpParent").value,
+            student_id: document.getElementById("lpStudent").value,
+            relationship: document.getElementById("lpRel").value.trim()
+          })
+        });
+        const d = await VSFApp.safeJson(res);
+        if (!res.ok) return VSFApp.showAlert("adminAlert", d.message || "Could not link parent.", "error");
+        VSFApp.showAlert("adminAlert", "Parent linked to student.", "success");
+        await loadAdminData();
+      } catch (err) {
+        VSFApp.showAlert("adminAlert", err.message || "Could not link parent.", "error");
+      }
     });
-    if (res.ok) {
-      VSFApp.showAlert("adminAlert", "Parent linked to student.", "success");
-      await loadAdminData();
-    }
   });
 
   document.getElementById("assignForm").addEventListener("submit", async function (e) {
     e.preventDefault();
-    const res = await VSFApp.apiFetch("/api/admin/assign-teacher", {
-      method: "POST",
-      body: JSON.stringify({
-        student_id: document.getElementById("asStudent").value,
-        teacher_id: document.getElementById("asTeacher").value || null
-      })
+    await VSFApp.withBusy(document.getElementById("saveAssignBtn"), "Saving...", async function () {
+      try {
+        const res = await VSFApp.apiFetch("/api/admin/assign-teacher", {
+          method: "POST",
+          body: JSON.stringify({
+            student_id: document.getElementById("asStudent").value,
+            teacher_id: document.getElementById("asTeacher").value || null
+          })
+        });
+        const d = await VSFApp.safeJson(res);
+        if (!res.ok) return VSFApp.showAlert("adminAlert", d.message || "Could not update assignment.", "error");
+        VSFApp.showAlert("adminAlert", "Teacher assignment updated.", "success");
+        await loadAdminData();
+      } catch (err) {
+        VSFApp.showAlert("adminAlert", err.message || "Could not update assignment.", "error");
+      }
     });
-    if (res.ok) {
-      VSFApp.showAlert("adminAlert", "Teacher assignment updated.", "success");
-      await loadAdminData();
-    }
   });
 
   document.getElementById("verifyTbody").addEventListener("click", async function (e) {
     const btn = e.target.closest("[data-verify]");
     if (!btn) return;
-    await VSFApp.apiFetch("/api/admin/verify-assessment/" + btn.getAttribute("data-verify"), { method: "POST" });
-    VSFApp.showAlert("adminAlert", "Assessment verified.", "success");
-    await loadAdminData();
+    await VSFApp.withBusy(btn, "Verifying...", async function () {
+      try {
+        const res = await VSFApp.apiFetch("/api/admin/verify-assessment/" + btn.getAttribute("data-verify"), { method: "POST" });
+        const d = await VSFApp.safeJson(res);
+        if (!res.ok) return VSFApp.showAlert("adminAlert", d.message || "Verification failed.", "error");
+        VSFApp.showAlert("adminAlert", "Assessment verified.", "success");
+        await loadAdminData();
+      } catch (err) {
+        VSFApp.showAlert("adminAlert", err.message || "Verification failed.", "error");
+      }
+    });
   });
 
   (async function init() {

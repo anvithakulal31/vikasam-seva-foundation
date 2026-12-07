@@ -233,15 +233,33 @@
     ];
     el.className = "tabs";
     el.innerHTML = steps.map(function (s) {
-      return '<a href="' + s.href + '" class="tab-btn' + (s.id === activeStep ? " active" : "") + '" style="text-decoration:none">' + s.label + '</a>';
+      const active = s.id === activeStep;
+      return '<a href="' + s.href + '" class="tab-btn' + (active ? " active" : "") + '" style="text-decoration:none"' +
+        (active ? ' aria-current="step"' : '') + '>' + s.label + '</a>';
     }).join("");
   }
 
   async function initStudentPicker(selectId, activeStep, onStudentLoaded) {
     const sel = document.getElementById(selectId);
-    const res = await global.VSFApp.apiFetch("/api/students");
-    const json = await res.json();
-    const students = json.students || [];
+    let students = [];
+    try {
+      const res = await global.VSFApp.apiFetch("/api/students");
+      const json = await global.VSFApp.safeJson(res);
+      students = json.students || [];
+    } catch (e) {
+      global.VSFApp.showAlert("diagAlert", "Unable to load students list.", "error");
+      return;
+    }
+
+    if (!students.length) {
+      sel.innerHTML = '<option value="">No students registered yet</option>';
+      sel.disabled = true;
+      renderStepTabs("diagStepTabs", activeStep, "");
+      global.VSFApp.showAlert("diagAlert", "No students registered yet. Please add a student first from the Students page.", "info");
+      return;
+    }
+
+    sel.disabled = false;
     sel.innerHTML = students.map(function (s) {
       return '<option value="' + s.student_id + '">' + global.VSFApp.escapeHtml(s.student_name) + ' (ID #' + s.student_id + ')</option>';
     }).join("");
@@ -249,10 +267,10 @@
     const params = new URLSearchParams(window.location.search);
     const fromUrl = params.get("student_id");
     const fromSess = sessionStorage.getItem("vsf_diag_student_id");
-    let chosen = fromUrl || fromSess || (students[0] ? String(students[0].student_id) : "");
+    let chosen = fromUrl || fromSess || String(students[0].student_id);
     if (chosen && students.some(function (s) { return String(s.student_id) === String(chosen); })) {
       sel.value = String(chosen);
-    } else if (students[0]) {
+    } else {
       sel.value = String(students[0].student_id);
     }
 
@@ -261,9 +279,20 @@
       if (!sid) return;
       sessionStorage.setItem("vsf_diag_student_id", sid);
       renderStepTabs("diagStepTabs", activeStep, sid);
-      const r = await global.VSFApp.apiFetch("/api/students/" + sid);
-      const j = await r.json();
-      if (r.ok && j.data) onStudentLoaded(sid, j.data);
+      sel.disabled = true;
+      try {
+        const r = await global.VSFApp.apiFetch("/api/students/" + sid);
+        const j = await global.VSFApp.safeJson(r);
+        if (r.ok && j.data) {
+          onStudentLoaded(sid, j.data);
+        } else {
+          global.VSFApp.showAlert("diagAlert", j.message || "Could not load student record.", "error");
+        }
+      } catch (e) {
+        global.VSFApp.showAlert("diagAlert", "Unable to load selected student record.", "error");
+      } finally {
+        sel.disabled = false;
+      }
     }
 
     sel.addEventListener("change", loadOne);

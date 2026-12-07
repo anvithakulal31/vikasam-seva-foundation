@@ -41,7 +41,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/diagnostic_forms.js"></script>
+<script src="/static/js/diagnostic_forms.js?v=9"></script>
 <script>
 (function () {
   "use strict";
@@ -49,28 +49,45 @@
   const form = document.getElementById("recForm");
   document.getElementById("recFieldsMount").innerHTML = VSFDiagnostic.buildRecommendationsHtml();
 
-  async function save(isDraft) {
-    if (!activeSid) return;
+  async function save(isDraft, btn) {
+    if (!activeSid) {
+      VSFApp.showAlert("diagAlert", "Please select a student first.", "error");
+      return;
+    }
     const payload = VSFDiagnostic.collectForm(form);
     payload.is_draft = isDraft;
-    const res = await VSFApp.apiFetch("/api/students/" + activeSid + "/recommendations", {
-      method: "POST",
-      body: JSON.stringify(payload)
+    await VSFApp.withBusy(btn, "Saving...", async function () {
+      try {
+        const res = await VSFApp.apiFetch("/api/students/" + activeSid + "/recommendations", {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        const d = await VSFApp.safeJson(res);
+        if (!res.ok) return VSFApp.showAlert("diagAlert", d.message || "Error saving recommendations.", "error");
+        if (isDraft) {
+          VSFApp.showAlert("diagAlert", "Recommendations saved as draft.", "success");
+        } else {
+          window.location.href = "/dashboard";
+        }
+      } catch (err) {
+        VSFApp.showAlert("diagAlert", err.message || "Error saving recommendations.", "error");
+      }
     });
-    const d = await res.json();
-    if (!res.ok) return VSFApp.showAlert("diagAlert", d.message || "Error saving recommendations.", "error");
-    if (isDraft) {
-      VSFApp.showAlert("diagAlert", "Recommendations saved as draft.", "success");
-    } else {
-      window.location.href = "/dashboard";
-    }
   }
 
-  form.addEventListener("submit", function (e) { e.preventDefault(); save(false); });
-  document.getElementById("draftBtn").addEventListener("click", function () { save(true); });
+  form.addEventListener("submit", function (e) { e.preventDefault(); save(false, e.target.querySelector('button[type="submit"]')); });
+  document.getElementById("draftBtn").addEventListener("click", function () { save(true, this); });
   document.getElementById("dlPdfBtn").addEventListener("click", function () {
     if (!activeSid) return;
-    VSFApp.downloadPdf(activeSid, false).then(function (f) { VSFApp.triggerDownload(f.blob, f.filename); });
+    VSFApp.withBusy(this, "Generating PDF...", async function () {
+      try {
+        const f = await VSFApp.downloadPdf(activeSid, false);
+        VSFApp.triggerDownload(f.blob, f.filename);
+        VSFApp.showToast("Diagnostic PDF downloaded.", "success");
+      } catch (err) {
+        VSFApp.showAlert("diagAlert", err.message, "error");
+      }
+    });
   });
 
   (async function init() {

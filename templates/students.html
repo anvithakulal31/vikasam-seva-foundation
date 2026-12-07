@@ -51,7 +51,10 @@
       </div>
       <div class="field">
         <label for="stPhoto">Photograph (Optional)</label>
-        <input type="file" id="stPhoto" accept="image/png,image/jpeg,image/webp">
+        <div class="photo-field-row">
+          <img id="stPhotoPreview" class="photo-preview-thumb" alt="Student photo preview">
+          <input type="file" id="stPhoto" accept="image/png,image/jpeg,image/webp">
+        </div>
       </div>
     </div>
 
@@ -80,7 +83,7 @@
           <option value="Other">Other</option>
         </select>
       </div>
-      <div class="field" style="grid-column:span 2">
+      <div class="field col-span-2">
         <label for="stAddress">Residential Address</label>
         <input type="text" id="stAddress" placeholder="Full residential address">
       </div>
@@ -170,7 +173,7 @@
       <button type="button" class="btn btn-outline" id="cancelFormBtn2">Cancel</button>
       <button type="button" class="btn btn-secondary" id="saveDraftBtn">Save as Draft</button>
       <button type="button" class="btn btn-accent" id="saveOnlyBtn">Save</button>
-      <button type="submit" class="btn btn-primary">Save &amp; Next: Case History</button>
+      <button type="submit" class="btn btn-primary" id="saveNextBtn">Save &amp; Next: Case History</button>
     </div>
   </form>
 </section>
@@ -236,6 +239,7 @@
   let currentUser = null;
   let allStudents = [];
   let pendingDeleteId = null;
+  const dirtyTracker = VSFApp.trackDirty(document.getElementById("studentRegForm"));
 
   function calcAge(dobStr) {
     if (!dobStr) return "";
@@ -253,7 +257,30 @@
     if (a !== "") document.getElementById("stAge").value = a;
   });
 
+  function setPhotoPreview(src) {
+    const img = document.getElementById("stPhotoPreview");
+    if (!img) return;
+    if (src) {
+      img.src = src;
+      img.classList.add("visible");
+    } else {
+      img.removeAttribute("src");
+      img.classList.remove("visible");
+    }
+  }
+
+  document.getElementById("stPhoto").addEventListener("change", function () {
+    const file = this.files && this.files[0];
+    if (!file) return setPhotoPreview("");
+    const reader = new FileReader();
+    reader.onload = function (ev) { setPhotoPreview(ev.target.result); };
+    reader.readAsDataURL(file);
+  });
+
   function openForm(student) {
+    if (document.getElementById("studentFormCard").style.display === "block" && !dirtyTracker.confirmDiscard()) {
+      return;
+    }
     const card = document.getElementById("studentFormCard");
     const form = document.getElementById("studentRegForm");
     form.reset();
@@ -283,23 +310,29 @@
       document.getElementById("stMedication").value = student.medication_info || "";
       document.getElementById("stPrevTherapy").value = student.previous_therapy_details || "";
       document.getElementById("stSpecialReq").value = student.special_requirements || "";
+      setPhotoPreview(student.photo_path ? ("/static/" + student.photo_path) : "");
     } else {
       document.getElementById("formCardTitle").textContent = "Register New Student";
       document.getElementById("editStudentId").value = "";
       document.getElementById("stIdDisplay").value = "Auto-generated on save";
+      setPhotoPreview("");
     }
+    dirtyTracker.markClean();
     card.style.display = "block";
     card.scrollIntoView({ behavior: "smooth", block: "start" });
+    setTimeout(function () { document.getElementById("stName").focus(); }, 250);
   }
 
   function closeForm() {
+    if (!dirtyTracker.confirmDiscard()) return;
+    dirtyTracker.markClean();
     document.getElementById("studentFormCard").style.display = "none";
   }
 
   document.getElementById("cancelFormBtn").addEventListener("click", closeForm);
   document.getElementById("cancelFormBtn2").addEventListener("click", closeForm);
 
-  async function submitStudent(statusMode, keepOpen) {
+  async function submitStudent(statusMode, keepOpen, triggerBtn) {
     VSFApp.hideAlert("studentsAlert");
     const form = document.getElementById("studentRegForm");
     if (statusMode === "active" && !form.checkValidity()) {
@@ -308,6 +341,7 @@
     }
     if (!document.getElementById("stName").value.trim()) {
       VSFApp.showAlert("studentsAlert", "Student name is required even when saving as draft.", "error");
+      document.getElementById("stName").focus();
       return;
     }
 
@@ -339,45 +373,55 @@
     const url = editId ? ("/api/students/" + editId) : "/api/students";
     const method = editId ? "PUT" : "POST";
 
-    const res = await VSFApp.apiFetch(url, { method: method, body: JSON.stringify(payload) });
-    const data = await res.json();
-    if (!res.ok) {
-      VSFApp.showAlert("studentsAlert", data.message || "Could not save student.", "error");
-      return;
-    }
+    await VSFApp.withBusy(triggerBtn, "Saving...", async function () {
+      try {
+        const res = await VSFApp.apiFetch(url, { method: method, body: JSON.stringify(payload) });
+        const data = await VSFApp.safeJson(res);
+        if (!res.ok) {
+          VSFApp.showAlert("studentsAlert", data.message || "Could not save student.", "error");
+          return;
+        }
 
-    const sid = data.student_id || editId;
-    const photoInput = document.getElementById("stPhoto");
-    if (photoInput.files && photoInput.files[0]) {
-      const fd = new FormData();
-      fd.append("photo", photoInput.files[0]);
-      await VSFApp.apiFetch("/api/students/" + sid + "/photo", { method: "POST", body: fd });
-    }
+        const sid = data.student_id || editId;
+        const photoInput = document.getElementById("stPhoto");
+        if (photoInput.files && photoInput.files[0]) {
+          const fd = new FormData();
+          fd.append("photo", photoInput.files[0]);
+          const pRes = await VSFApp.apiFetch("/api/students/" + sid + "/photo", { method: "POST", body: fd });
+          if (!pRes.ok) {
+            VSFApp.showToast("Student saved, but photograph upload failed.", "error");
+          }
+        }
 
-    await loadStudents();
-    sessionStorage.setItem("vsf_diag_student_id", String(sid));
-    if (keepOpen === "next_case_history") {
-      window.location.href = "/case-history?student_id=" + sid;
-      return;
-    }
-    if (!keepOpen) {
-      closeForm();
-    } else {
-      document.getElementById("editStudentId").value = sid;
-      document.getElementById("stIdDisplay").value = "ID #" + sid;
-    }
-    VSFApp.showAlert("studentsAlert", statusMode === "draft" ? "Student saved as draft." : "Student record saved successfully (ID #" + sid + ").", "success");
+        dirtyTracker.markClean();
+        await loadStudents();
+        sessionStorage.setItem("vsf_diag_student_id", String(sid));
+        if (keepOpen === "next_case_history") {
+          window.location.href = "/case-history?student_id=" + sid;
+          return;
+        }
+        if (!keepOpen) {
+          closeForm();
+        } else {
+          document.getElementById("editStudentId").value = sid;
+          document.getElementById("stIdDisplay").value = "ID #" + sid;
+        }
+        VSFApp.showAlert("studentsAlert", statusMode === "draft" ? "Student saved as draft." : "Student record saved successfully (ID #" + sid + ").", "success");
+      } catch (err) {
+        VSFApp.showAlert("studentsAlert", err.message || "Error saving student.", "error");
+      }
+    });
   }
 
   document.getElementById("studentRegForm").addEventListener("submit", function (e) {
     e.preventDefault();
-    submitStudent("active", "next_case_history");
+    submitStudent("active", "next_case_history", document.getElementById("saveNextBtn"));
   });
   document.getElementById("saveOnlyBtn").addEventListener("click", function () {
-    submitStudent("active", true);
+    submitStudent("active", true, this);
   });
   document.getElementById("saveDraftBtn").addEventListener("click", function () {
-    submitStudent("draft", true);
+    submitStudent("draft", true, this);
   });
 
   function renderTable() {
@@ -423,14 +467,26 @@
   }
 
   async function loadStudents() {
-    const res = await VSFApp.apiFetch("/api/students");
-    const data = await res.json();
-    allStudents = data.students || [];
-    renderTable();
+    try {
+      const res = await VSFApp.apiFetch("/api/students");
+      const data = await VSFApp.safeJson(res);
+      if (!res.ok) {
+        VSFApp.showAlert("studentsAlert", data.message || "Could not load students.", "error");
+        return;
+      }
+      allStudents = data.students || [];
+      renderTable();
+    } catch (err) {
+      VSFApp.showAlert("studentsAlert", err.message || "Unable to load students.", "error");
+    }
   }
 
-  document.getElementById("searchStudents").addEventListener("input", renderTable);
-  document.getElementById("refreshStudentsBtn").addEventListener("click", loadStudents);
+  const searchInp = document.getElementById("searchStudents");
+  VSFApp.wireSearchClear(searchInp, renderTable);
+  searchInp.addEventListener("input", renderTable);
+  document.getElementById("refreshStudentsBtn").addEventListener("click", function () {
+    VSFApp.withBusy(this, "", loadStudents);
+  });
 
   document.getElementById("studentsTbody").addEventListener("click", function (e) {
     const editBtn = e.target.closest("[data-edit]");
@@ -450,9 +506,15 @@
     }
     const pdfBtn = e.target.closest("[data-pdf]");
     if (pdfBtn) {
-      VSFApp.downloadPdf(pdfBtn.getAttribute("data-pdf"), false)
-        .then(function (f) { VSFApp.triggerDownload(f.blob, f.filename); })
-        .catch(function (err) { VSFApp.showAlert("studentsAlert", err.message, "error"); });
+      VSFApp.withBusy(pdfBtn, "Generating...", async function () {
+        try {
+          const f = await VSFApp.downloadPdf(pdfBtn.getAttribute("data-pdf"), false);
+          VSFApp.triggerDownload(f.blob, f.filename);
+          VSFApp.showToast("Student PDF downloaded.", "success");
+        } catch (err) {
+          VSFApp.showAlert("studentsAlert", err.message, "error");
+        }
+      });
     }
   });
 
@@ -462,17 +524,32 @@
   }
   document.getElementById("closeDeleteModal").addEventListener("click", closeDelModal);
   document.getElementById("cancelDeleteBtn").addEventListener("click", closeDelModal);
+  document.getElementById("deleteModal").addEventListener("click", function (e) {
+    if (e.target === this) closeDelModal();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && document.getElementById("deleteModal").classList.contains("open")) {
+      closeDelModal();
+    }
+  });
   document.getElementById("confirmDeleteBtn").addEventListener("click", async function () {
     if (!pendingDeleteId) return;
-    const res = await VSFApp.apiFetch("/api/students/" + pendingDeleteId, { method: "DELETE" });
-    const data = await res.json();
-    closeDelModal();
-    if (!res.ok) {
-      VSFApp.showAlert("studentsAlert", data.message || "Delete failed.", "error");
-      return;
-    }
-    VSFApp.showAlert("studentsAlert", "Student safely archived and serial numbers updated.", "success");
-    await loadStudents();
+    await VSFApp.withBusy(this, "Deleting...", async function () {
+      try {
+        const res = await VSFApp.apiFetch("/api/students/" + pendingDeleteId, { method: "DELETE" });
+        const data = await VSFApp.safeJson(res);
+        closeDelModal();
+        if (!res.ok) {
+          VSFApp.showAlert("studentsAlert", data.message || "Delete failed.", "error");
+          return;
+        }
+        VSFApp.showAlert("studentsAlert", "Student safely archived and serial numbers updated.", "success");
+        await loadStudents();
+      } catch (err) {
+        closeDelModal();
+        VSFApp.showAlert("studentsAlert", err.message || "Delete failed.", "error");
+      }
+    });
   });
 
   (async function init() {
