@@ -22,13 +22,13 @@ from reportlab.platypus import (
 )
 
 
-NAVY = colors.HexColor("#1b365d")
-ACCENT = colors.HexColor("#1f6f8b")
-GOLD = colors.HexColor("#c88a1e")
-INK = colors.HexColor("#1e293b")
-MUTED = colors.HexColor("#64748b")
-LINE = colors.HexColor("#e2e8f0")
-SUBTLE = colors.HexColor("#f8fafc")
+NAVY = colors.HexColor("#4A2610")
+ACCENT = colors.HexColor("#C96D18")
+GOLD = colors.HexColor("#E88318")
+INK = colors.HexColor("#2E2219")
+MUTED = colors.HexColor("#6E5A4C")
+LINE = colors.HexColor("#E8D8C3")
+SUBTLE = colors.HexColor("#FDF8F1")
 
 
 class NumberedCanvas(canvas.Canvas):
@@ -170,7 +170,7 @@ def build_student_pdf(bundle, base_dir=""):
     base_styles = getSampleStyleSheet()
     styles = {
         "org": ParagraphStyle("org", parent=base_styles["Heading1"], fontName="Helvetica-Bold", fontSize=15.5, leading=19, textColor=colors.white),
-        "org_sub": ParagraphStyle("org_sub", parent=base_styles["Normal"], fontName="Helvetica", fontSize=8.8, leading=12, textColor=colors.HexColor("#dbeafe")),
+        "org_sub": ParagraphStyle("org_sub", parent=base_styles["Normal"], fontName="Helvetica", fontSize=8.8, leading=12, textColor=colors.HexColor("#FDE5C4")),
         "section": ParagraphStyle("section", parent=base_styles["Heading2"], fontName="Helvetica-Bold", fontSize=11, leading=14, textColor=NAVY),
         "subhead": ParagraphStyle("subhead", parent=base_styles["Heading3"], fontName="Helvetica-Bold", fontSize=9.5, leading=13, textColor=ACCENT, spaceBefore=4, spaceAfter=3),
         "cell": ParagraphStyle("cell", parent=base_styles["Normal"], fontName="Helvetica", fontSize=8.7, leading=12, textColor=INK),
@@ -194,15 +194,25 @@ def build_student_pdf(bundle, base_dir=""):
     story = []
 
     # Header Banner: Foundation / Centre Name & Location | DIAGNOSTIC & EVALUATION REPORT
+    logo_path = os.path.join(base_dir, "static", "img", "vikasam-logo.jpg") if base_dir else ""
+    if logo_path and os.path.isfile(logo_path):
+        logo_cell = Image(logo_path, width=11 * mm, height=12.5 * mm)
+    else:
+        logo_cell = Paragraph("<b>V</b>", ParagraphStyle("lg", fontName="Helvetica-Bold", fontSize=16, textColor=NAVY, alignment=1))
+
     logo_badge = Table(
-        [[Paragraph("<b>V</b>", ParagraphStyle("lg", fontName="Helvetica-Bold", fontSize=16, textColor=NAVY, alignment=1))]],
-        colWidths=[12 * mm],
-        rowHeights=[12 * mm],
+        [[logo_cell]],
+        colWidths=[13 * mm],
+        rowHeights=[14 * mm],
     )
     logo_badge.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), colors.white),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 1),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 1),
+        ("TOPPADDING", (0, 0), (-1, -1), 1),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
     ]))
 
     centre_name = _fmt(rec.get("centre_name")) or "Vikasam Seva Foundation"

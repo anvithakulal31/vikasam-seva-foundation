@@ -263,9 +263,9 @@
 
     destroyCharts();
 
-    const chartFont = { family: "'DM Sans', 'Manrope', sans-serif", size: 12 };
-    const gridColor = "rgba(213, 197, 161, 0.35)";
-    const tickColor = "#5D675E";
+    const chartFont = { family: "'DM Sans', 'Manrope', sans-serif", size: 12, weight: "600" };
+    const gridColor = "rgba(230, 189, 135, 0.35)";
+    const tickColor = "#6E5A4C";
 
     // Chart 1: Monthly assessments
     const mData = data.monthly_assessments || [];
@@ -276,8 +276,8 @@
         datasets: [{
           label: "Assessments",
           data: mData.length ? mData.map(function (x) { return x.cnt; }) : [0],
-          backgroundColor: "#183D32",
-          hoverBackgroundColor: "#B9755D",
+          backgroundColor: "#4A2610",
+          hoverBackgroundColor: "#E88318",
           borderRadius: 8
         }]
       },
@@ -300,7 +300,7 @@
         labels: ["Improved", "Stable", "Needs Support"],
         datasets: [{
           data: [imp.improved, imp.stable, imp.declined],
-          backgroundColor: ["#183D32", "#D5C5A1", "#B9755D"],
+          backgroundColor: ["#2B7A4B", "#E88318", "#B63B2D"],
           borderColor: "#FFFFFF",
           borderWidth: 2
         }]
@@ -309,7 +309,7 @@
         responsive: true,
         maintainAspectRatio: false,
         cutout: "62%",
-        plugins: { legend: { position: "bottom", labels: { color: "#343B35", font: chartFont, padding: 14 } } }
+        plugins: { legend: { position: "bottom", labels: { color: "#2E2219", font: chartFont, padding: 14 } } }
       }
     }));
 
@@ -320,14 +320,14 @@
       data: {
         labels: ov.length ? ov.map(function (x) { return x.student_name + " (#" + x.student_id + ")"; }) : ["Insufficient Data"],
         datasets: [
-          { label: "Initial", data: ov.length ? ov.map(function (x) { return x.initial_score; }) : [0], backgroundColor: "#D5C5A1", borderRadius: 6 },
-          { label: "Latest", data: ov.length ? ov.map(function (x) { return x.latest_score; }) : [0], backgroundColor: "#183D32", borderRadius: 6 }
+          { label: "Initial", data: ov.length ? ov.map(function (x) { return x.initial_score; }) : [0], backgroundColor: "#E88318", borderRadius: 6 },
+          { label: "Latest", data: ov.length ? ov.map(function (x) { return x.latest_score; }) : [0], backgroundColor: "#4A2610", borderRadius: 6 }
         ]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { labels: { color: "#343B35", font: chartFont } } },
+        plugins: { legend: { labels: { color: "#2E2219", font: chartFont } } },
         scales: {
           x: { grid: { display: false }, ticks: { color: tickColor, font: chartFont } },
           y: { beginAtZero: true, max: 100, grid: { color: gridColor }, ticks: { color: tickColor, font: chartFont } }

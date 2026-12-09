@@ -4,10 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Portal{% endblock %} · Vikasam Auti-tracker</title>
+  <link rel="icon" type="image/jpeg" href="/static/img/vikasam-logo.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,500..800;1,9..40,500..800&family=Manrope:wght@600;700;800&family=Noto+Sans+Kannada:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="/static/css/app.css?v=10">
+  <link rel="stylesheet" href="/static/css/app.css?v=11">
   {% block head_extra %}{% endblock %}
 </head>
 <body>
@@ -16,7 +17,9 @@
 <div class="app-shell">
   <aside class="sidebar" id="appSidebar" aria-label="Primary Sidebar">
     <div class="sidebar-top">
-      <div class="brand-mark sm">V</div>
+      <div class="brand-logo-wrap sm">
+        <img src="/static/img/vikasam-logo.jpg" alt="Vikasam Seva Foundation Logo" class="brand-logo">
+      </div>
       <div>
         <div class="sidebar-portal-title">Care &amp; Support</div>
         <div class="sidebar-portal-sub">Management Portal</div>

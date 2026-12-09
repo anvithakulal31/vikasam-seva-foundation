@@ -588,19 +588,19 @@
     const completed = assessments.filter(function (a) { return !a.is_draft; });
     const labels = completed.length ? completed.map(function (a) { return a.assessment_date + " (" + (a.assessment_period || "Assess") + ")"; }) : ["No Assessments"];
 
-    const chartFont = { family: "'DM Sans', 'Manrope', sans-serif", size: 12 };
-    const gridColor = "rgba(213, 197, 161, 0.35)";
-    const tickColor = "#5D675E";
+    const chartFont = { family: "'DM Sans', 'Manrope', sans-serif", size: 12, weight: "600" };
+    const gridColor = "rgba(230, 189, 135, 0.35)";
+    const tickColor = "#6E5A4C";
 
     const defs = [
-      { id: "chComm", key: "communication_score", label: "Communication", color: "#183D32" },
-      { id: "chSocial", key: "social_skills_score", label: "Social Skills", color: "#879B83" },
-      { id: "chLearn", key: "learning_score", label: "Learning Abilities", color: "#B9755D" },
-      { id: "chDaily", key: "daily_living_score", label: "Daily Living", color: "#4D7465" },
-      { id: "chOt", key: "ot_score", label: "Occupational Therapy", color: "#A17F53" },
-      { id: "chSpeech", key: "speech_score", label: "Speech & Language", color: "#343B35" },
-      { id: "chBehav", key: "behavioural_score", label: "Behavioural", color: "#9E5C46" },
-      { id: "chOverall", key: "overall_score", label: "Overall Progress", color: "#183D32" }
+      { id: "chComm", key: "communication_score", label: "Communication", color: "#4A2610" },
+      { id: "chSocial", key: "social_skills_score", label: "Social Skills", color: "#E88318" },
+      { id: "chLearn", key: "learning_score", label: "Learning Abilities", color: "#2D67B2" },
+      { id: "chDaily", key: "daily_living_score", label: "Daily Living", color: "#2B7A4B" },
+      { id: "chOt", key: "ot_score", label: "Occupational Therapy", color: "#D99B26" },
+      { id: "chSpeech", key: "speech_score", label: "Speech & Language", color: "#8C4A1F" },
+      { id: "chBehav", key: "behavioural_score", label: "Behavioural", color: "#B63B2D" },
+      { id: "chOverall", key: "overall_score", label: "Overall Progress", color: "#4A2610" }
     ];
 
     // Individual student overview graph directly on Tab 1 (View Details landing tab)
@@ -629,7 +629,7 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { position: "bottom", labels: { color: "#343B35", font: chartFont } } },
+          plugins: { legend: { position: "bottom", labels: { color: "#2E2219", font: chartFont } } },
           scales: {
             x: { grid: { display: false }, ticks: { color: tickColor, font: chartFont } },
             y: { beginAtZero: true, max: 100, grid: { color: gridColor }, ticks: { color: tickColor, font: chartFont } }
@@ -642,11 +642,11 @@
       const snapValues = [];
       const snapColors = [];
       const domainMap = {
-        communication: { label: "Communication", color: "#183D32" },
-        social: { label: "Social Skills", color: "#879B83" },
-        learning: { label: "Learning Abilities", color: "#B9755D" },
-        daily_living: { label: "Daily Living", color: "#4D7465" },
-        behavioural: { label: "Behavioural", color: "#9E5C46" }
+        communication: { label: "Communication", color: "#4A2610" },
+        social: { label: "Social Skills", color: "#E88318" },
+        learning: { label: "Learning Abilities", color: "#2D67B2" },
+        daily_living: { label: "Daily Living", color: "#2B7A4B" },
+        behavioural: { label: "Behavioural", color: "#B63B2D" }
       };
       (bundle.domain_assessments || []).forEach(function (item) {
         if (item.score != null && domainMap[item.domain_key]) {
@@ -656,10 +656,10 @@
         }
       });
       [
-        { obj: bundle.occupational_therapy, label: "Occupational Therapy", color: "#A17F53" },
-        { obj: bundle.speech_language, label: "Speech & Language", color: "#343B35" },
-        { obj: bundle.behavioural_therapy, label: "Behavioural Therapy", color: "#B9755D" },
-        { obj: bundle.special_education, label: "Special Education", color: "#183D32" }
+        { obj: bundle.occupational_therapy, label: "Occupational Therapy", color: "#D99B26" },
+        { obj: bundle.speech_language, label: "Speech & Language", color: "#8C4A1F" },
+        { obj: bundle.behavioural_therapy, label: "Behavioural Therapy", color: "#B63B2D" },
+        { obj: bundle.special_education, label: "Special Education", color: "#2B7A4B" }
       ].forEach(function (t) {
         if (t.obj && t.obj.progress_score != null) {
           snapLabels.push(t.label);
@@ -681,7 +681,7 @@
           datasets: [{
             label: "Recorded Score (0–100)",
             data: snapValues.length ? snapValues : [0],
-            backgroundColor: snapColors.length ? snapColors : ["#D5C5A1"],
+            backgroundColor: snapColors.length ? snapColors : ["#E6BD87"],
             borderRadius: 8,
             maxBarThickness: 48
           }]
