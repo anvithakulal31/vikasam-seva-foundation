@@ -52,6 +52,7 @@ html, body {
   min-height: 100%;
   font-family: 'DM Sans', 'Manrope', 'Noto Sans Kannada', system-ui, -apple-system, sans-serif;
   font-size: 14.5px;
+  font-weight: 500;
   line-height: 1.6;
   color: var(--ink);
   background:
@@ -152,6 +153,7 @@ textarea:focus-visible,
 .auth-brand p {
   margin: 2px 0 0;
   font-size: 13px;
+  font-weight: 600;
   color: var(--muted);
 }
 
@@ -198,13 +200,14 @@ textarea:focus-visible,
 .sidebar-portal-title {
   font-family: 'Manrope', 'DM Sans', sans-serif;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--pure-white);
   letter-spacing: 0.01em;
 }
 
 .sidebar-portal-sub {
   font-size: 11.5px;
+  font-weight: 600;
   color: var(--champagne-sand);
   opacity: 0.88;
 }
@@ -241,9 +244,9 @@ textarea:focus-visible,
   padding: 10.5px 14px;
   border-radius: 11px;
   border-left: 3px solid transparent;
-  color: rgba(245, 240, 230, 0.82);
+  color: rgba(245, 240, 230, 0.86);
   font-size: 13.5px;
-  font-weight: 500;
+  font-weight: 600;
   text-decoration: none;
   transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
 }
@@ -277,7 +280,7 @@ textarea:focus-visible,
   background: rgba(213, 197, 161, 0.18);
   border-left-color: var(--burnt-terracotta);
   color: var(--pure-white);
-  font-weight: 600;
+  font-weight: 700;
   box-shadow: inset 0 0 0 1px rgba(213, 197, 161, 0.2);
 }
 
@@ -381,7 +384,7 @@ textarea:focus-visible,
   border: 1px solid rgba(135, 155, 131, 0.35);
   box-shadow: var(--shadow-xs);
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--charcoal-olive);
 }
 
@@ -424,6 +427,7 @@ textarea:focus-visible,
 .page-subtitle {
   margin: 4px 0 0;
   font-size: 13.5px;
+  font-weight: 600;
   color: var(--muted);
 }
 
@@ -451,7 +455,7 @@ textarea:focus-visible,
 .card-title {
   margin: 0;
   font-size: 16.5px;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--deep-evergreen);
   letter-spacing: -0.015em;
 }
@@ -506,6 +510,7 @@ textarea:focus-visible,
 .kpi-note {
   margin-top: 5px;
   font-size: 12px;
+  font-weight: 600;
   color: var(--muted);
 }
 
@@ -593,7 +598,7 @@ label {
   display: block;
   margin-bottom: 6px;
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--charcoal-olive);
 }
 
@@ -689,7 +694,7 @@ input[readonly] {
   border-radius: 0 10px 10px 0;
   font-family: 'Manrope', 'DM Sans', sans-serif;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--deep-evergreen);
 }
 
@@ -709,7 +714,7 @@ input[readonly] {
   border: 1px solid transparent;
   font: inherit;
   font-size: 13.5px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
   text-decoration: none;
   transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.14s ease;
@@ -867,7 +872,7 @@ input[readonly] {
   padding: 3px 10px;
   border-radius: 999px;
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: 700;
   border: 1px solid transparent;
 }
 
@@ -899,7 +904,7 @@ table.data-table th {
   color: var(--deep-evergreen);
   font-family: 'Manrope', 'DM Sans', sans-serif;
   font-size: 11.5px;
-  font-weight: 700;
+  font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.045em;
   text-align: left;
@@ -912,6 +917,7 @@ table.data-table td {
   padding: 13px 15px;
   border-bottom: 1px solid #EDE7DA;
   vertical-align: middle;
+  font-weight: 500;
 }
 
 table.data-table tbody tr:last-child td {
@@ -948,7 +954,7 @@ table.data-table tbody tr:hover {
   color: var(--charcoal-olive);
   font: inherit;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
   transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
@@ -979,7 +985,7 @@ table.data-table tbody tr:hover {
   padding: 12px 40px 12px 16px;
   border-radius: 12px;
   font-size: 13.5px;
-  font-weight: 500;
+  font-weight: 600;
   margin-bottom: 18px;
   border: 1px solid transparent;
 }
@@ -1039,7 +1045,7 @@ table.data-table tbody tr:hover {
   border-left: 4px solid var(--eucalyptus-green);
   box-shadow: var(--shadow-md);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   animation: vsfToastIn 0.24s var(--ease);
 }
 
@@ -1127,6 +1133,7 @@ table.data-table tbody tr:hover {
 .meta-item label {
   margin-bottom: 3px;
   font-size: 11px;
+  font-weight: 700;
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1134,7 +1141,7 @@ table.data-table tbody tr:hover {
 
 .meta-item div {
   font-size: 13.5px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--charcoal-olive);
 }
 
@@ -1298,6 +1305,7 @@ table.data-table tbody tr:hover {
   padding: 18px 24px;
   border-top: 1px solid var(--line);
   font-size: 12.5px;
+  font-weight: 600;
   color: var(--muted);
   text-align: center;
   background: rgba(255, 255, 255, 0.55);
